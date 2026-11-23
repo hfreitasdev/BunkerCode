@@ -1,0 +1,13 @@
+{
+  "id": "message-for-otto",
+  "title": "Uma mensagem para Otto",
+  "objective": "Experimentar a primeira instrução em JavaScript, começando por uma tarefa pequena.",
+  "instructions": "Escreva no editor uma instrução com console.log() para exibir a mensagem Calma ai, Otto! Vai dar certo. Depois, execute o programa e observe a saída no console.",
+  "language": "javascript",
+  "starterCode": "",
+  "expected": "A mensagem Calma ai, Otto! Vai dar certo. deve aparecer no console. Isso não envia a mensagem para Otto.",
+  "tests": {
+    "kind": "stdout",
+    "expected": "Calma ai, Otto! Vai dar certo.\n"
+  }
+}

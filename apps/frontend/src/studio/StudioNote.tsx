@@ -168,7 +168,7 @@ export function StudioNote({
           [
             ["bold", "Negrito", Bold],
             ["italic", "Itálico", Italic],
-            ["code", "Código inline", Code2],
+            ["code", "Código em linha", Code2],
             ["list", "Lista com marcadores", List],
           ] as const
         ).map(([kind, label, Icon]) => (

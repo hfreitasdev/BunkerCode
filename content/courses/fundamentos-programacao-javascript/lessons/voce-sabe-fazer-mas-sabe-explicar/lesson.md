@@ -59,7 +59,7 @@ Por outro lado, nem toda troca de ordem causa problemas. Poderíamos guardar o e
 
 No dia seguinte, Otto recebeu outra tarefa. Desta vez, a mochila está fechada e precisamos guardar um caderno e um livro dentro dela.
 
-Preparamos uma pequena sequência de instruções para nosso ajudante. Mas, em vez de escrevê-las como fizemos anteriormente, vamos representá-las em um bloco de código. Não se preocupe se nunca viu algo assim. Os nomes das ações foram inventados para nosso exemplo. Por enquanto, você não precisa entender a sintaxe nem fazer esse código funcionar. Observe apenas que cada linha representa uma ação e que, neste exemplo, Otto seguirá as instruções de cima para baixo, na ordem em que aparecem.
+Preparamos uma pequena sequência de instruções para nosso ajudante. Não se preocupe se nunca viu algo assim. Os nomes das ações foram inventados para nosso exemplo. Por enquanto, você não precisa entender a sintaxe nem fazer esse código funcionar. Observe apenas que cada linha representa uma ação e que, neste exemplo, Otto seguirá as instruções de cima para baixo, na ordem em que aparecem.
 
 ```
 abrirMochila();
@@ -105,17 +105,17 @@ Por fim, trabalhamos com uma sequência de código e descobrimos algo interessan
 
 Essas experiências mostram que organizar instruções não significa simplesmente colocar uma ação depois da outra. Precisamos considerar o que cada ação faz, quais condições são necessárias para executá-la e como ela pode afetar as próximas.
 
-Quando escrevemos um programa, também precisamos representar aquilo que queremos que aconteça por meio de instruções. Um computador não conhece automaticamente nossas intenções. Ele realiza operações de acordo com as instruções e regras do programa que construímos. Se esquecermos uma operação necessária ou organizarmos certas ações de maneira inadequada, podemos obter um resultado diferente daquele que esperávamos. É por isso que aprender a programar também envolve desenvolver a capacidade de observar uma tarefa, reconhecer suas etapas e compreender como elas se relacionam.
+Quando escrevemos um programa, também precisamos representar aquilo que queremos que aconteça por meio de instruções. **Um computador não conhece automaticamente nossas intenções.** Ele realiza operações de acordo com as instruções e regras do programa que construímos. Se esquecermos uma operação necessária ou organizarmos certas ações de maneira inadequada, podemos obter um resultado diferente daquele que esperávamos.
 
 Aliás, existe um nome para esse tipo de organização.
 
 Na programação, chamamos de **algoritmo** um conjunto organizado de passos para realizar uma tarefa ou resolver um problema. E aqui está um detalhe importante: um algoritmo não precisa começar como código. Antes de escrever instruções em uma linguagem de programação, podemos pensar na solução, organizar as ações necessárias e verificar se fazem sentido. Foi justamente o que fizemos com ajuda do Otto.
 
-Não se preocupe em decorar essa definição agora. Teremos bastante tempo para trabalhar com algoritmos durante esta trilha.   
+Não se preocupe em decorar essa definição agora. Teremos bastante tempo para trabalhar com algoritmos durante esta trilha.\
 Por enquanto, quero que você guarde uma ideia: **uma tarefa pode parecer óbvia para quem sabe realizá-la. O desafio está em transformar esse conhecimento em instruções claras e organizadas.**
 
-Até aqui, t*rabalham*os com uma atividade relativamente pequena, mas e se nos depararmos com um obstáculo ainda maior?   
-A resposta é muito simples:  **"Nenhum problema é tão grande que não dê pra dividir ele na porrada."**  
+Até aqui, t*rabalham*os com uma atividade relativamente pequena, mas e se nos depararmos com um obstáculo ainda maior?\
+A resposta é muito simples:  **"Nenhum problema é tão grande que não dê pra dividir ele na porrada."**\
 — Algum bêbado por aí.
 
 Não se preocupe. Na próxima lição, aprenderemos **a arte de dividir problemas.**

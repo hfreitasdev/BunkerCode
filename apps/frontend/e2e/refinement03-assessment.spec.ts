@@ -7,6 +7,58 @@ async function code(page: Page, source: string) {
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(source);
 }
+test("Lesson 03 stays private and starts empty while assessing real console output rather than source style", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90000);
+  const lesson =
+    "/courses/fundamentos-programacao-javascript/lessons/a-arte-de-dividir-problemas";
+  expect((await page.request.get("/api/content" + lesson)).status()).toBe(404);
+  expect((await request.get("/api/content" + lesson)).status()).toBe(200);
+  await page.goto(lesson);
+  await expect(textbox(page)).toBeVisible();
+  await expect(textbox(page)).toHaveText("");
+  await expect(page.locator(".study-explanation p > code").first()).toHaveText(
+    "console.log()",
+  );
+  await expect(
+    page.getByRole("complementary", { name: "Otto", exact: true }),
+  ).toHaveCount(2);
+  const runtime = await request.get("/api/practice/runtime");
+  const status = (await runtime.json()) as {
+    available: boolean;
+    reason: string;
+  };
+  test.skip(!status.available, status.reason);
+  const results = page.getByRole("region", { name: "Compilação e resultados" });
+  for (const [source, expected] of [
+    ['console.log("Outra mensagem");', "Testes falharam."],
+    [
+      'console.log("Calma ai, Otto! Vai dar certo.");',
+      "Testes aprovados no Run; use Submit para salvar na conta.",
+    ],
+    [
+      "const message = 'Calma ai, Otto! Vai dar certo.'\nconsole.log(message)",
+      "Testes aprovados no Run; use Submit para salvar na conta.",
+    ],
+  ]) {
+    await code(page, source!);
+    const run = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/practice/runs") &&
+        response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    expect((await run).ok()).toBe(true);
+    await expect(results.getByText(expected!, { exact: true })).toBeVisible({
+      timeout: 30000,
+    });
+  }
+  await expect(results.locator(".result-output").last()).toHaveText(
+    "Calma ai, Otto! Vai dar certo.\n",
+  );
+});
 for (const language of ["javascript", "typescript"] as const)
   test(`real ${language} function Run, fresh Submit, history, format and restore`, async ({
     page,

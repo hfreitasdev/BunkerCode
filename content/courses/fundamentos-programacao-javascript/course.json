@@ -13,12 +13,17 @@
       "slug": "voce-sabe-fazer-mas-sabe-explicar",
       "title": "Você sabe fazer. Mas sabe explicar?",
       "moduleId": "antes-do-codigo"
+    },
+    {
+      "slug": "a-arte-de-dividir-problemas",
+      "title": "A arte de dividir problemas",
+      "moduleId": "antes-do-codigo"
     }
   ],
   "modules": [
     {
       "id": "antes-do-codigo",
-      "title": "Antes do Código",
+      "title": "O Fim do Piloto Automático",
       "description": "O fim do piloto automático: da intenção humana às instruções verificáveis.",
       "number": 0
     }

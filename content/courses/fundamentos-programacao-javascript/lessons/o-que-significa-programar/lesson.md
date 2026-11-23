@@ -2,7 +2,7 @@
 
 Antes de começarmos, quero te apresentar uma ideia que vai acompanhar você durante todo este curso: programar não começa quando escrevemos a primeira linha de código. Existe uma habilidade que vem antes disso. Algo que não aparece na tela, não depende de uma linguagem e nem sempre é percebido por quem está começando. É a capacidade de observar um problema, compreender o que está acontecendo e pensar em maneiras de resolvê-lo.
 
-O que vamos construir neste primeiro módulo é uma tentativa de te entregar um **conhecimento invisível**: uma lente diferente para observar problemas. Quando você começa a enxergar a estrutura por trás de uma decisão ou de uma regra, fica mais fácil perceber por que certas soluções funcionam e outras desmoronam na primeira exceção. Você para de aceitar explicações vagas e passa a examinar como as coisas realmente operam.
+O que vamos construir com programação é uma tentativa de te entregar um **conhecimento invisível**: uma lente diferente para observar problemas. Quando você começa a enxergar a estrutura por trás de uma decisão ou de uma regra, fica mais fácil perceber por que certas soluções funcionam e outras desmoronam na primeira exceção. Você para de aceitar explicações vagas e passa a examinar como as coisas realmente operam.
 
 Vamos começar com uma afirmativa muito simples: **nosso cérebro é uma ferramenta poderosa!** 
 
@@ -23,11 +23,7 @@ Quem vê a programação de fora costuma imaginar que programar consiste em deco
 
 Eventualmente, a sintaxe irá se enraizar na sua cabeça. Mas não tenha pressa. Até hoje, quando se trata de estudar programação, eu ainda me jogo na cama enquanto falo pra mim mesmo: *"Meu deus! eu sou a pessoa mais burra do mundo!"*
 
-E então, 30 minutos depois, a pessoa mais burra do mundo consegue resolver o problema que a estressou até o talo.
-
-## A programação não começa no teclado
-
-Repare no detalhe dessa cena: o problema não foi resolvido enquanto eu encarava a tela tentando lembrar qual comando digitar, mas quando saí da frente do computador e reorganizei a ideia na cabeça.
+E então, 30 minutos depois, a pessoa mais burra do mundo consegue resolver o problema que a estressou até o talo. Repare no detalhe dessa cena: o problema não foi resolvido enquanto eu encarava a tela tentando lembrar qual comando digitar, mas quando saí da frente do computador e reorganizei a ideia na cabeça.
 
 Programar não começa no instante em que você abre um editor de texto para digitar código, mas também não funciona como uma linha de montagem rígida onde você planeja tudo na cabeça para só escrever código no último minuto. Na prática, nós pensamos no problema, escrevemos um rascunho de solução, colocamos para rodar, observamos onde nossas suposições falharam e voltamos para ajustar o raciocínio.
 
@@ -35,17 +31,15 @@ Mas existe um detalhe traiçoeiro nesse processo: muitas vezes, aquilo que parec
 
 ## O conforto do piloto automático
 
-Pense em quantas coisas você faz diariamente sem precisar refletir sobre cada pequena etapa. Quando sai de casa, por exemplo, provavelmente não precisa recitar uma sequência de instruções para lembrar de pegar a chave, fechar a porta e conferir se ela ficou trancada. Você simplesmente faz. Nosso cérebro é especialmente eficiente em transformar atividades recorrentes em hábitos. Isso permite que você se concentre em outras coisas enquanto executa tarefas que já conhece.
+Pense em quantas coisas você faz diariamente sem precisar refletir sobre cada pequena etapa. Quando sai de casa, por exemplo, provavelmente não precisa recitar uma sequência de instruções para lembrar de pegar a chave, fechar a porta e conferir se ela ficou trancada. **Você simplesmente faz.** Nosso cérebro é especialmente eficiente em transformar atividades recorrentes em hábitos. Isso permite que você se concentre em outras coisas enquanto executa tarefas que já conhece.
 
-Na comunicação entre pessoas, acontece algo parecido. Não precisamos detalhar absolutamente tudo o que dizemos, porque contamos com a capacidade da outra pessoa de interpretar o contexto, reconhecer nossas intenções e preencher o que ficou subentendido. E sim, estou contando com essa mesma capacidade enquanto atiro um monte de informações e afirmações na sua cabeça. Se precisasse explicar absolutamente tudo o que deixo subentendido, provavelmente ainda estaríamos no primeiro parágrafo.
+Na comunicação entre pessoas, acontece algo parecido. Não precisamos detalhar absolutamente tudo o que dizemos, porque contamos com a capacidade da outra pessoa de interpretar o contexto, reconhecer nossas intenções e preencher o que ficou subentendido. Se eu precisasse explicar absolutamente tudo o que deixo subentendido, provavelmente ainda estaríamos no primeiro parágrafo.
 
-O problema começa quando levamos esse mesmo hábito para a programação. Vou te mostrar por quê. Imagine que você esteja me ajudando a desenvolver esta própria plataforma de estudos e eu te entregue a seguinte tarefa:
+O problema começa quando levamos esse mesmo hábito para a programação. Imagine que você esteja me ajudando a desenvolver esta própria plataforma de estudos e eu te entregue a seguinte tarefa:
 
 *"Quando o aluno terminar uma lição, libere a próxima."*
 
-Simples, não é? Você entendeu o que eu quero. Eu sei o que estou pedindo. Podemos até concordar que essa funcionalidade faz todo o sentido.
-
-Mas quero que você observe uma palavra específica nessa frase: **terminar**. O que exatamente significa terminar uma lição?
+Simples, não é? Você entendeu o que eu quero. Eu sei o que estou pedindo. Podemos até concordar que essa funcionalidade faz todo o sentido. Mas quero que você observe uma palavra específica nessa frase: **terminar**. O que exatamente significa terminar uma lição?
 
 - O aluno precisa ler todo o conteúdo?
 - Basta chegar ao final da página?
@@ -61,7 +55,7 @@ Por isso, eu sugiro que você não trabalhe sozinho. Minha recomendação é que
 
 Aviso: nem sempre os membros da equipe chegam a um consenso.
 
-Talvez você nem saiba por onde começar a resolver, mas e daí? Primeiro você dá uma mordida no bolo, e só depois descobre se consegue ou não engolir o pedaço.
+Talvez você nem saiba por onde começar a resolver, mas e daí? **Primeiro você dá uma mordida no bolo, e só depois descobre se consegue ou não engolir o pedaço.**
 
 ## Tirando as regras da nossa cabeça
 
@@ -127,15 +121,13 @@ E, já que aparentemente estamos desenvolvendo uma plataforma juntos, quero te p
 
 ---
 
-Você acabou de acompanhar uma parte importante do trabalho de quem programa. Começamos com uma necessidade, investigamos o que ela significava, estabelecemos algumas regras e imaginamos uma solução. O código não é uma espécie de resposta definitiva que escrevemos depois de pensar em tudo. Ele também é uma ferramenta que utilizamos para experimentar, investigar e aperfeiçoar nossas soluções.
-
 ## Então, o que significa programar?
 
 Agora podemos voltar à pergunta que dá nome a esta lição. Programar é o processo de compreender um problema, desenvolver uma solução, representá-la por meio de instruções que possam ser executadas e verificar se o comportamento produzido corresponde ao resultado que pretendíamos alcançar. Repare que escrever código faz parte desse processo, mas não representa tudo o que ele envolve.
 
 Ao longo do curso, vamos utilizar o **JavaScript** para transformar nossas ideias em programas executáveis. Você conhecerá suas regras, aprenderá a escrever instruções e descobrirá como utilizar os recursos que a linguagem oferece.
 
-Mas quero que guarde uma coisa antes de chegarmos lá: nenhuma linguagem de programação consegue decidir por você o que significa *terminar uma lição*, *ser um cliente frequente* ou *ter cumprido uma meta*. Essas são perguntas sobre o problema que estamos tentando resolver. A linguagem nos oferece ferramentas para representar as decisões que tomamos. E é justamente por isso que não começaremos decorando comandos.
+Mas quero que guarde uma coisa antes de chegarmos lá: nenhuma linguagem de programação consegue decidir por você o que significa *terminar uma lição*, *ser um cliente frequente* ou *ter cumprido uma meta*. Essas são perguntas sobre o problema que estamos tentando resolver. A linguagem nos oferece ferramentas para representar as decisões que tomamos. E é justamente por isso que não começamos decorando comandos.
 
 Na próxima lição, quero te apresentar um problema que, à primeira vista, qualquer pessoa saberia resolver. A dificuldade? Você terá que descobrir como explicar a solução para alguém que não pode contar com o seu bom senso, não conhece suas intenções e não tem como adivinhar o que você esqueceu de dizer.
 

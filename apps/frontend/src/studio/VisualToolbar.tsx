@@ -266,8 +266,8 @@ export function VisualToolbar({
       </div>
       <button
         type="button"
-        title="Código inline · trecho no texto"
-        aria-label="Código inline"
+        title="Código em linha · trecho no texto"
+        aria-label="Código em linha"
         aria-pressed={state.code}
         disabled={disabled}
         onMouseDown={(e) => e.preventDefault()}

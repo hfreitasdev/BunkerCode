@@ -2,6 +2,7 @@ import { parseQuiz } from "@bunkercode/content";
 import { expandReadingSettings } from "./reading-theme-checks";
 import { selectReadingTone } from "./reading-theme-checks";
 import { expectRenderedContrast } from "./reading-theme-checks";
+import { selectSiteTheme } from "./reading-theme-checks";
 import {
   selectNoteText,
   selectStudioText,
@@ -182,6 +183,69 @@ test("unsupported markdown remains source-only without automatic save", async ({
     page.getByRole("button", { name: "Salvar alterações", exact: true }),
   ).toBeDisabled();
   expect(await readFile(file, "utf8")).toBe(raw);
+});
+test("inline code keeps paragraph flow through formatting, saving, reload and reading themes", async ({
+  page,
+}) => {
+  const paragraph =
+    "Use console.log() para observar resultados, sem sair do parágrafo.";
+  await writeFile(file, "# Autoria visual\n\n" + paragraph + "\n");
+  await page.goto(url + "/edit");
+  await selectStudioText(
+    page.locator(".visual-document p").filter({ hasText: paragraph }),
+    "console.log()",
+  );
+  await page
+    .getByRole("button", { name: "Código em linha", exact: true })
+    .click();
+  await expect(page.locator(".visual-document p > code")).toHaveText(
+    "console.log()",
+  );
+  await studioView(page, "Editar fonte Markdown");
+  await expect(page.getByLabel("Markdown completo")).toHaveValue(
+    /Use `console\.log\(\)` para observar resultados, sem sair do parágrafo\./,
+  );
+  await page
+    .getByRole("button", { name: "Salvar alterações", exact: true })
+    .click();
+  await expect(
+    page.getByText("Salvo no arquivo.", { exact: true }),
+  ).toBeVisible();
+  const saved = await readFile(file, "utf8");
+  expect(saved).toContain("`console.log()`");
+  await page.reload();
+  await expect(page.locator(".visual-document p > code")).toHaveText(
+    "console.log()",
+  );
+  await expect(
+    page.locator(".visual-document p").filter({ hasText: paragraph }),
+  ).toHaveText(paragraph);
+  await studioView(page, "Prévia");
+  for (const theme of ["light", "bunkercode"]) {
+    await selectSiteTheme(page, theme);
+    const inline = page.locator(".studio-preview p > code");
+    await expect(inline).toHaveText("console.log()");
+    await expectRenderedContrast(inline);
+  }
+  expect(await readFile(file, "utf8")).toBe(saved);
+  await page.getByRole("link", { name: "Voltar à lição", exact: true }).click();
+  await expect(page.locator(".study-explanation")).toBeVisible();
+  for (const [tone, width] of [
+    [0, 1280],
+    [3, 375],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await selectReadingTone(page, tone);
+    const inline = page.locator(".study-explanation p > code");
+    await expect(inline).toHaveText("console.log()");
+    await expectRenderedContrast(inline);
+    await expect(inline).toHaveCSS("display", "inline");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
 });
 for (const width of [390, 1280, 1440, 1920])
   test(`reader and visual studio reflow at ${width}`, async ({
@@ -1220,9 +1284,11 @@ test("every option requires its own feedback before saving, without secondary se
   await page
     .getByRole("button", { name: "Salvar alterações", exact: true })
     .click();
-  await expect(page.getByRole("alert")).toHaveText(
-    "Texto editorial vazio ou inválido.",
-  );
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: /^Texto editorial vazio ou inválido\.$/,
+    }),
+  ).toHaveText("Texto editorial vazio ou inválido.");
   await expect(page.locator(".studio-status")).not.toHaveText(
     "Salvo no arquivo.",
   );
@@ -1621,7 +1687,7 @@ test("note formatting supports selection, keyboard, links, lists, empty insertio
   for (const [word, button] of [
     ["Negrito", "Negrito"],
     ["itálico", "Itálico"],
-    ["código", "Código inline"],
+    ["código", "Código em linha"],
   ]) {
     await selectNoteText(text, word!);
     await author.getByRole("button", { name: button!, exact: true }).click();
