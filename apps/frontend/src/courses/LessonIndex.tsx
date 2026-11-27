@@ -97,7 +97,7 @@ export function LessonIndex({
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(null);
       }}
     >
-      {module && course.modules!.length > 1 ? (
+      {module ? (
         <button
           ref={moduleTrigger}
           className="lesson-module-trigger lesson-context-trigger"
@@ -218,12 +218,16 @@ export function LessonIndex({
               ? course.modules!.map((entry, index) => {
                   const first = course.lessons.find(
                     (lesson) => lesson.moduleId === entry.id,
-                  )!;
+                  );
+                  if (!first) return null;
                   return (
                     <li key={entry.id}>
                       <Link
                         data-lesson-choice
-                        to={lessonPath(course.id, first.slug)}
+                        to={lessonPath(
+                          course.id,
+                          entry.id === module?.id ? slug : first.slug,
+                        )}
                         aria-current={
                           entry.id === module?.id ? "true" : undefined
                         }

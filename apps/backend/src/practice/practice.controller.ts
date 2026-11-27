@@ -174,7 +174,7 @@ export class PracticeController implements OnApplicationShutdown {
             "A definição mudou. Recarregue a lição antes de enviar.",
             409,
           );
-        if (current) {
+        if (current && !abort.signal.aborted) {
           const key = {
             userId: request.identity.id,
             courseId: course!,

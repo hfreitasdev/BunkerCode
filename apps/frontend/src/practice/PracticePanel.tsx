@@ -19,7 +19,7 @@ import {
   Square,
 } from "lucide-react";
 import type { Exercise } from "./exercise-api";
-import type { Compilation } from "./compiler";
+import type { CodeDiagnostic } from "./compiler";
 import { compile } from "./code-tools";
 import { CodeEditor } from "./CodeEditor";
 import { useDraft } from "./useDraft";
@@ -32,10 +32,30 @@ import {
   submitSolution,
   type Submission,
 } from "./submission-store";
-import { runSolution, cancelSolution, type RunResult } from "./runtime-api";
+import {
+  runSolution,
+  cancelSolution,
+  PracticeCompilationError,
+  type RunResult,
+} from "./runtime-api";
+function runtimeErrorText(stderr: string) {
+  // Keep learner locations while removing Node's internal frames.
+  return stderr
+    .split("\n")
+    .filter(
+      (line) =>
+        !/^\s*at .*node:internal\//.test(line) &&
+        !/^Node\.js v[0-9]/.test(line),
+    )
+    .join("\n")
+    .replace(/file:\/\/\/(?:tmp\/)?\[eval\d*\]/g, "solucao.js")
+    .trimEnd();
+}
+
 interface Result {
   source: string;
-  compilation?: Compilation;
+  diagnostics?: CodeDiagnostic[];
+  feedback?: NonNullable<RunResult["testReport"]>["cases"];
   run?: RunResult;
   message: string;
 }
@@ -43,10 +63,12 @@ export default function PracticePanel({
   course,
   lesson,
   exercise,
+  onApproved,
 }: {
   course: string;
   lesson: string;
   exercise: Exercise;
+  onApproved: () => void;
 }) {
   const { user } = useAuth();
   const { summary } = useLearning();
@@ -69,14 +91,11 @@ export default function PracticePanel({
     cancelPending: cancelRuntimeCheck,
   } = useRuntimeAvailability(canExecute);
   const submitting = useRef(false);
-  const [phase, setPhase] = useState<
-    "idle" | "compiling" | "checking" | "running"
-  >("idle");
+  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>();
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [submitError, setSubmitError] = useState("");
   const [sending, setSending] = useState(false);
-  const [submitted, setSubmitted] = useState<Submission>();
   const [showHistory, setShowHistory] = useState(false);
   const alive = useRef(true);
   const job = useRef<
@@ -132,7 +151,7 @@ export default function PracticePanel({
             new TextEncoder().encode(solution.source).length > 65536)
         )
           throw new Error("Solução incompatível.");
-        setApprovedSolution(solution);
+        setApprovedSolution((current) => current ?? solution);
       })
       .catch(() => {
         if (!controller.signal.aborted)
@@ -175,58 +194,51 @@ export default function PracticePanel({
     };
     job.current = current;
     setShowHistory(false);
-    setPhase("compiling");
-    setResult({ source, message: "Compilando…" });
+    setNotice("");
+    setBusy(true);
+    setResult({
+      source,
+      message: submit ? "Verificando resposta…" : "Executando…",
+    });
+    const isCurrent = () =>
+      !controller.signal.aborted && alive.current && job.current === current;
     try {
-      const compilation = await compile(
-        source,
-        exercise.language,
-        controller.signal,
-      );
-      if (
-        controller.signal.aborted ||
-        !alive.current ||
-        job.current !== current
-      )
-        return;
-      if (compilation.diagnostics.length) {
+      if (new TextEncoder().encode(source).length > 65536)
+        throw new Error("Código excede 64 KiB.");
+      // Start or reuse the readiness request before any local compiler work.
+      const readinessRequest = checkRuntime();
+      const local = exercise.tests
+        ? undefined
+        : await compile(source, exercise.language, controller.signal);
+      if (!isCurrent()) return;
+      if (local?.diagnostics.length) {
         setResult({
           source,
-          compilation,
-          message: "Erros de compilação. O código não foi executado.",
+          diagnostics: local.diagnostics,
+          message: "Erros de compilação.",
         });
         return "unassessed";
       }
-      setPhase("checking");
-      setResult({
-        source,
-        compilation,
-        message: "Compilação concluída. Verificando disponibilidade do runner…",
-      });
-      const readiness = await checkRuntime();
-      if (
-        controller.signal.aborted ||
-        !alive.current ||
-        job.current !== current
-      )
-        return;
+      const readiness = await readinessRequest;
+      if (!isCurrent()) return;
       if (readiness.state !== "available") {
+        // Keep useful offline diagnostics without duplicating the authoritative
+        // compilation when the server can execute.
+        const fallback =
+          local ??
+          (await compile(source, exercise.language, controller.signal));
+        if (!isCurrent()) return;
         setResult({
           source,
-          compilation,
-          message:
-            readiness.state === "unavailable"
-              ? `Compilação concluída. Runner indisponível: ${readiness.status.reason}. Resultado não avaliado.`
-              : `Compilação concluída. ${readiness.message} Resultado não avaliado.`,
+          diagnostics: fallback.diagnostics,
+          message: fallback.diagnostics.length
+            ? "Erros de compilação."
+            : readiness.state === "error"
+              ? readiness.message
+              : "Execução indisponível no momento. Tente novamente.",
         });
         return "unassessed";
       }
-      setPhase("running");
-      setResult({
-        source,
-        compilation,
-        message: "Executando em container isolado…",
-      });
       current.id = crypto.randomUUID();
       const run = await runSolution(
         {
@@ -236,7 +248,7 @@ export default function PracticePanel({
           exercise: exercise.id,
           revision: exercise.revision,
           source,
-          javascript: compilation.javascript,
+          javascript: local?.javascript ?? "",
         },
         controller.signal,
         submit,
@@ -253,10 +265,12 @@ export default function PracticePanel({
           revision: exercise.revision,
           approvedAt: new Date().toISOString(),
         });
+        onApproved();
         window.dispatchEvent(new Event("bunkercode-learning-change"));
       }
       const messages = {
-        success: "Execução encerrada.",
+        success:
+          run.stdout || run.stderr ? "" : "Execução concluída sem saída.",
         error: "Erro de execução.",
         timeout: "Tempo limite excedido (5 s).",
         cancelled: "Execução cancelada.",
@@ -265,18 +279,24 @@ export default function PracticePanel({
       const assessment = exercise.tests ? run.assessment : undefined;
       setResult({
         source,
-        compilation,
         run,
-        message:
-          assessment === "passed"
-            ? submit && run.approved
-              ? "Submit aprovado · solução salva na conta."
-              : submit
-                ? "Testes aprovados · prévia editorial, sem progresso na conta."
-                : "Testes aprovados no Run; use Submit para salvar na conta."
-            : assessment === "failed"
-              ? "Testes falharam."
-              : messages[run.state],
+        feedback:
+          submit &&
+          !run.runtimeError &&
+          run.state === "success" &&
+          assessment === "failed" &&
+          exercise.tests?.kind === "function"
+            ? run.testReport?.cases.filter((item) => !item.passed).slice(0, 1)
+            : undefined,
+        message: run.runtimeError
+          ? "Erro de execução."
+          : run.state !== "success" || !submit
+            ? messages[run.state]
+            : assessment === "passed"
+              ? "Resposta correta!"
+              : assessment === "failed"
+                ? "Resposta incorreta. Revise seu código e tente novamente."
+                : "Resposta sem avaliação automática.",
       });
       return assessment ?? "unassessed";
     } catch (error) {
@@ -287,10 +307,16 @@ export default function PracticePanel({
       )
         setResult({
           source,
+          diagnostics:
+            error instanceof PracticeCompilationError
+              ? error.diagnostics
+              : undefined,
           message:
-            error instanceof Error
-              ? error.message
-              : "Falha ao analisar código.",
+            error instanceof TypeError
+              ? "Falha de conexão. Tente novamente."
+              : error instanceof Error
+                ? error.message
+                : "Falha ao analisar código.",
         });
       return controller.signal.aborted ||
         !alive.current ||
@@ -299,7 +325,7 @@ export default function PracticePanel({
         : "unassessed";
     } finally {
       if (alive.current && job.current === current) {
-        setPhase("idle");
+        setBusy(false);
         current.finished = true;
       }
     }
@@ -312,7 +338,7 @@ export default function PracticePanel({
       try {
         await cancelSolution(current.id);
       } catch (error) {
-        if (alive.current)
+        if (alive.current && job.current === current)
           setNotice(
             error instanceof Error
               ? error.message
@@ -321,9 +347,11 @@ export default function PracticePanel({
       }
     }
     if (alive.current && job.current === current) {
-      setPhase("idle");
+      setBusy(false);
       setResult((previous) =>
-        previous ? { ...previous, message: "Operação cancelada." } : undefined,
+        previous
+          ? { source: previous.source, message: "Operação cancelada." }
+          : undefined,
       );
     }
   }
@@ -345,7 +373,6 @@ export default function PracticePanel({
         state,
       );
       if (alive.current) {
-        setSubmitted(value);
         setSubmissions((previous) => [value, ...previous]);
       }
     } catch (error) {
@@ -437,7 +464,7 @@ export default function PracticePanel({
             >
               {canExecute && (
                 <div className="code-primary-actions">
-                  {phase !== "idle" ? (
+                  {busy ? (
                     <button
                       aria-label="Cancelar operação"
                       onClick={() => void cancel()}
@@ -448,23 +475,23 @@ export default function PracticePanel({
                     </button>
                   ) : (
                     <button
-                      disabled={!draft.ready || sending || phase !== "idle"}
+                      disabled={!draft.ready || sending}
                       onClick={() => {
                         if (!submitting.current) void analyze(draft.code);
                       }}
                       className="practice-run"
                     >
                       <Play className="product-icon" aria-hidden="true" />
-                      Run
+                      Executar
                     </button>
                   )}
                   <button
-                    disabled={!draft.ready || sending || phase !== "idle"}
+                    disabled={!draft.ready || sending || busy}
                     onClick={() => void submit()}
                     className="product-primary flex items-center gap-1 text-xs"
                   >
                     <Send className="product-icon" aria-hidden="true" />
-                    {sending ? "Registrando…" : "Submit"}
+                    {sending ? "Enviando…" : "Enviar resposta"}
                   </button>
                 </div>
               )}
@@ -492,13 +519,12 @@ export default function PracticePanel({
                     !!draft.conflict ||
                     file === "tests" ||
                     formatting ||
-                    phase !== "idle" ||
+                    busy ||
                     sending
                   }
                   onConfirm={() => {
                     draft.change(exercise.starterCode);
                     setResult(undefined);
-                    setSubmitted(undefined);
                     setNotice("Código inicial restaurado.");
                   }}
                 />
@@ -538,118 +564,67 @@ export default function PracticePanel({
                 aria-label="Compilação e resultados"
                 className="results-panel"
               >
-                <h2 className="result-heading">Resultado</h2>
-                <p role="status" className="text-sm">
-                  {result?.message ??
-                    (canExecute
-                      ? "Aguardando execução"
-                      : "Prática local: escreva e formate seu código. O rascunho fica neste navegador. O código não é executado, enviado nem avaliado no ambiente público.")}
-                </p>
-                {result && result.source !== draft.code && (
-                  <p className="text-xs text-gold">
-                    O código foi editado após esta análise. O resultado pertence
-                    à versão anterior.
-                  </p>
-                )}
-                {result?.compilation && (
-                  <details open={result.compilation.diagnostics.length > 0}>
-                    <summary>Detalhes da verificação</summary>
-                    <p className="text-xs text-subtle">
-                      TypeScript {result.compilation.version} · análise
-                      sintática e semântica com bibliotecas ES2022.
-                    </p>
-                    {result.compilation.diagnostics.length > 0 && (
-                      <ul className="diagnostics">
-                        {result.compilation.diagnostics.map((item, i) => (
-                          <li key={i}>
-                            <span className="font-mono text-gold">
-                              TS{item.code} · {item.category}
-                              {item.line
-                                ? ` · ${item.line}:${item.column}`
-                                : ""}
-                            </span>
-                            <p>{item.message}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {!result.compilation.diagnostics.length && (
-                      <details>
-                        <summary className="cursor-pointer text-xs text-subtle">
-                          JavaScript gerado
-                        </summary>
-                        <pre className="result-output">
-                          {result.compilation.javascript}
-                        </pre>
-                      </details>
-                    )}
-                  </details>
-                )}
-                {result?.run?.testReport && (
-                  <section
-                    aria-label="Testes executados"
-                    className="test-feedback"
-                  >
-                    <h3>
-                      {result.run.testReport.passed} de{" "}
-                      {result.run.testReport.total} testes aprovados
-                    </h3>
-                    {result.run.testReport.cases.map((item) => (
-                      <details key={item.name} open={!item.passed}>
-                        <summary>
-                          {item.passed ? "Passou" : "Falhou"}: {item.name}
-                        </summary>
-                        {item.error ? (
-                          <p>{item.error}</p>
-                        ) : (
-                          <>
-                            <p>
-                              Esperado: <code>{item.expected}</code>
-                            </p>
-                            <p>
-                              Recebido: <code>{item.actual}</code>
-                            </p>
-                          </>
-                        )}
-                      </details>
-                    ))}
-                  </section>
-                )}
-                {result?.run && (
-                  <div>
-                    <h3 className="text-xs text-subtle">Saída do programa</h3>
-                    <pre className="result-output">
-                      {result.run.stdout || "Sem saída em stdout."}
+                <h2 className="result-heading">Console</h2>
+                <div role="status" className="console-output">
+                  {result?.run?.stdout && (
+                    <pre
+                      className="result-output"
+                      tabIndex={0}
+                      aria-label="Saída do programa"
+                    >
+                      {result.run.stdout}
                     </pre>
-                    {result.run.stderr && (
-                      <pre className="result-output result-error">
-                        {result.run.stderr}
-                      </pre>
-                    )}
-                  </div>
-                )}
-                {availability.state === "unavailable" && (
-                  <p className="text-xs text-subtle">
-                    {availability.status.reason}
-                  </p>
-                )}
-                {availability.state === "error" && (
-                  <p className="text-xs text-subtle">{availability.message}</p>
-                )}
-                {submitted && (
-                  <p role="status" className="text-sm text-gold">
-                    Solução registrada em{" "}
-                    {new Date(submitted.at).toLocaleString("pt-BR")}.{" "}
-                    {submitted.state === "passed"
-                      ? "Aprovada nos testes configurados. Consulte o resultado de sincronização acima."
-                      : submitted.state === "failed"
-                        ? "Testes falharam; este envio não foi aprovado."
-                        : "Não avaliada automaticamente."}
-                    {submitted.code !== draft.code
-                      ? " Você continuou editando o rascunho."
-                      : ""}
-                  </p>
-                )}
+                  )}
+                  {(result?.run?.runtimeError || result?.run?.stderr) && (
+                    <pre
+                      className="result-output result-error"
+                      tabIndex={0}
+                      aria-label="Saída de erro"
+                    >
+                      {result.run.runtimeError ||
+                        (result.run.state === "error"
+                          ? runtimeErrorText(result.run.stderr)
+                          : result.run.stderr)}
+                    </pre>
+                  )}
+                  {result?.message ? (
+                    <p>{result.message}</p>
+                  ) : (
+                    !result && (
+                      <p>
+                        {!canExecute
+                          ? "Prática local. Seu rascunho fica neste navegador."
+                          : availability.state === "unavailable"
+                            ? "Execução indisponível no momento."
+                            : "Aguardando execução"}
+                      </p>
+                    )
+                  )}
+                  {!!result?.diagnostics?.length && (
+                    <ul className="diagnostics">
+                      {result.diagnostics.map((item, index) => (
+                        <li key={index}>
+                          {item.line
+                            ? `Linha ${item.line}${item.column ? `, coluna ${item.column}` : ""}: `
+                            : ""}
+                          {item.message} (TS{item.code})
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {result?.feedback?.map((item) => (
+                    <p key={item.name}>
+                      {item.name}:{" "}
+                      {item.error ??
+                        `esperado ${item.expected}, recebido ${item.actual}.`}
+                    </p>
+                  ))}
+                  {result && !busy && result.source !== draft.code && (
+                    <p className="text-xs text-gold">
+                      Resultado da versão anterior do código.
+                    </p>
+                  )}
+                </div>
                 {submitError && (
                   <p role="alert" className="text-sm">
                     {submitError} Seu código continua no editor.
@@ -666,7 +641,7 @@ export default function PracticePanel({
                 {!draft.previous && !submissions.length && (
                   <p>
                     {canExecute
-                      ? "Nenhuma solução registrada. Submit guarda o snapshot analisado."
+                      ? "Nenhuma resposta enviada."
                       : "Nenhuma solução registrada neste navegador. Seu rascunho é salvo localmente."}
                   </p>
                 )}
@@ -738,48 +713,42 @@ export default function PracticePanel({
                 {solutionError}
               </p>
             )}
-            {approvedSolution && (
+            {approvedSolution && approvedSolution.source !== draft.code && (
               <section
                 className="px-4 text-sm"
                 aria-label="Solução aprovada da conta"
               >
-                <p>Solução aprovada salva na conta para esta revisão.</p>
-                {approvedSolution.source !== draft.code && (
-                  <AlertDialog.Root>
-                    <AlertDialog.Trigger
-                      disabled={
-                        !draft.ready || draft.saving || !!draft.conflict
-                      }
-                    >
-                      Restaurar solução aprovada
-                    </AlertDialog.Trigger>
-                    <AlertDialog.Portal>
-                      <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/70" />
-                      <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-40px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
-                        <AlertDialog.Title>
-                          Restaurar solução aprovada?
-                        </AlertDialog.Title>
-                        <AlertDialog.Description>
-                          O texto atual do editor será substituído pela solução
-                          da conta. Copie seu rascunho antes de continuar se
-                          quiser preservá-lo.
-                        </AlertDialog.Description>
-                        <div className="mt-6 flex gap-3">
-                          <AlertDialog.Cancel>Cancelar</AlertDialog.Cancel>
-                          <AlertDialog.Action
-                            onClick={() => {
-                              draft.change(approvedSolution.source);
-                              setResult(undefined);
-                              setSubmitted(undefined);
-                            }}
-                          >
-                            Restaurar solução
-                          </AlertDialog.Action>
-                        </div>
-                      </AlertDialog.Content>
-                    </AlertDialog.Portal>
-                  </AlertDialog.Root>
-                )}
+                <AlertDialog.Root>
+                  <AlertDialog.Trigger
+                    disabled={!draft.ready || draft.saving || !!draft.conflict}
+                  >
+                    Restaurar solução aprovada
+                  </AlertDialog.Trigger>
+                  <AlertDialog.Portal>
+                    <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/70" />
+                    <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-40px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+                      <AlertDialog.Title>
+                        Restaurar solução aprovada?
+                      </AlertDialog.Title>
+                      <AlertDialog.Description>
+                        O texto atual do editor será substituído pela solução da
+                        conta. Copie seu rascunho antes de continuar se quiser
+                        preservá-lo.
+                      </AlertDialog.Description>
+                      <div className="mt-6 flex gap-3">
+                        <AlertDialog.Cancel>Cancelar</AlertDialog.Cancel>
+                        <AlertDialog.Action
+                          onClick={() => {
+                            draft.change(approvedSolution.source);
+                            setResult(undefined);
+                          }}
+                        >
+                          Restaurar solução
+                        </AlertDialog.Action>
+                      </div>
+                    </AlertDialog.Content>
+                  </AlertDialog.Portal>
+                </AlertDialog.Root>
               </section>
             )}
             {draft.recoveryError && (

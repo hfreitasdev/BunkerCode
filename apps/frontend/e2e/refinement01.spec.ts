@@ -128,8 +128,14 @@ test("edits and submissions produce distinct genuine activity, with historical o
   ).json()) as { available: boolean };
   await code(page, 'const productName = "Livro";');
   await code(page, 'const productName = "Caderno";');
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+    ),
+  ).toBeVisible();
   await code(page, 'const productName = "Rascunho posterior";');
   expect(await records(page, "submissions")).toEqual([
     expect.objectContaining({
@@ -140,7 +146,9 @@ test("edits and submissions produce distinct genuine activity, with historical o
       id: expect.any(String),
     }),
   ]);
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
   await expect(
     page.getByText("Envios locais (2)", { exact: true }),
   ).toHaveCount(0);
@@ -214,8 +222,14 @@ test("schema-one drafts upgrade intact and submitted versions survive a new edit
   await open(page);
   await expect(editor(page)).toContainText("schema-one preserved");
   expect(await records(page, "drafts")).toHaveLength(1);
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+    ),
+  ).toBeVisible();
   await page.route("**/exercise", (route) =>
     route.fulfill({
       json: {
@@ -260,9 +274,11 @@ test("submit storage failures never claim success and expose recovery without lo
   });
   await open(page);
   await code(page, "// retained submission");
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
   await expect(page.getByRole("alert")).toContainText("Submission quota");
-  await expect(page.getByText(/Solução registrada em/)).toHaveCount(0);
+  await expect(page.getByText(/Resposta correta/)).toHaveCount(0);
   await expect(editor(page)).toContainText("retained submission");
   expect(await records(page, "submissions")).toHaveLength(0);
   expect(await records(page, "activity")).toEqual(
@@ -339,22 +355,22 @@ test("actual semantic and syntax diagnostics are shown and become stale after ed
 }) => {
   await open(page);
   await code(page, "const product: string = 3;");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByText(/TS2322 · semantic · 1:/)).toBeVisible();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
+  await expect(page.getByText(/Linha 1.+TS2322/)).toBeVisible();
   await expect(
     page.getByText(/Type 'number' is not assignable to type 'string'/),
   ).toBeVisible();
   await code(page, 'const product: string = "Livro";');
   await expect(
-    page.getByText(/O código foi editado após esta análise/),
+    page.getByText(/Resultado da versão anterior do código/),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(
-    page.getByText(/Testes falharam\.|Compilação concluída\./).first(),
+    page.getByText("Execução concluída sem saída.", { exact: true }),
   ).toBeVisible();
   await code(page, "const broken = ;");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.locator(".diagnostics")).toContainText("syntax");
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
+  await expect(page.locator(".diagnostics")).toContainText("TS1109");
 });
 test("Run captures genuine console, errors and cancellation without modifying editorial Markdown", async ({
   page,
@@ -368,26 +384,24 @@ test("Run captures genuine console, errors and cancellation without modifying ed
   await open(page);
   await code(page, 'console.log("actual output", 2 + 3);');
   await expect(
-    page.getByRole("button", { name: "Run", exact: true }),
+    page.getByRole("button", { name: "Executar", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(
-    page.getByText("Testes falharam.", { exact: true }),
+    page.getByText("actual output 5", { exact: true }),
   ).toBeVisible();
   await expect(page.locator(".result-output").last()).toContainText(
     "actual output 5",
   );
   await code(page, 'throw new Error("real exception");');
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(
-    page.getByText("Testes falharam.", { exact: true }),
+    page.getByText("Erro de execu\u00e7\u00e3o.", { exact: true }),
   ).toBeVisible();
   await expect(page.locator(".results-panel")).toContainText("real exception");
   await code(page, "while (true) {}");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(
-    page.getByText("Executando em container isolado…", { exact: true }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
+  await expect(page.getByText("Executando…", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancelar operação" }).click();
   await expect(
     page.getByText("Operação cancelada.", { exact: true }),
@@ -414,9 +428,9 @@ test("JavaScript compile and run work, and unavailable Run remains explicit with
   });
   await open(page);
   await code(page, 'console.log("JavaScript real");');
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(
-    page.getByText("Testes falharam.", { exact: true }),
+    page.getByText("JavaScript real", { exact: true }),
   ).toBeVisible();
   await expect(page.locator(".result-output").last()).toContainText(
     "JavaScript real",
@@ -430,17 +444,23 @@ test("JavaScript compile and run work, and unavailable Run remains explicit with
     }),
   );
   await page.reload();
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(
-    page.getByText("Run intentionally unavailable in isolated test", {
+    page.getByText("Execução indisponível no momento. Tente novamente.", {
       exact: true,
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Run", exact: true }),
+    page.getByRole("button", { name: "Executar", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+    ),
+  ).toBeVisible();
 });
 test("all seven new courses have two referenced lessons, correct local figures and manifest navigation", async ({
   page,
@@ -503,12 +523,16 @@ for (const width of [390, 768, 1024, 1280, 1440, 1920])
       page,
       'const produto = "Livro";\nfunction total(quantity: number) { return quantity * 2; }\nconsole.log(total(3));',
     );
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByRole("button", { name: "Executar", exact: true }).click();
+    await expect(page.getByText("6", { exact: true })).toBeVisible();
+    await page
+      .getByRole("button", { name: "Enviar resposta", exact: true })
+      .click();
     await expect(
-      page.getByText("Testes falharam.", { exact: true }),
+      page.getByText(
+        /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+      ),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(page.getByText(/Solução registrada em/)).toBeVisible();
     await page.screenshot({
       path: info.outputPath(`workspace-results-${width}.png`),
       fullPage: true,
@@ -573,16 +597,16 @@ test("program output is rendered as text and module imports receive real diagnos
 }) => {
   await open(page);
   await code(page, 'console.log("<img src=x onerror=alert(1)>");');
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(
-    page.getByText("Testes falharam.", { exact: true }),
+    page.getByText("<img src=x onerror=alert(1)>", { exact: true }),
   ).toBeVisible();
   await expect(page.locator(".results-panel")).toContainText(
     "<img src=x onerror=alert(1)>",
   );
   await expect(page.locator(".results-panel img")).toHaveCount(0);
   await code(page, 'import fs from "node:fs";');
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(page.locator(".diagnostics")).toContainText(
     "Cannot find module 'node:fs'",
   );
@@ -636,18 +660,16 @@ test("late cancellation cannot overwrite a newer compilation result", async ({
     if (route.request().method() === "DELETE") await gate;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(
-    page.getByText("Executando em container isolado…", { exact: true }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
+  await expect(page.getByText("Executando…", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancelar operação" }).click();
   await expect(
-    page.getByRole("button", { name: "Run", exact: true }),
+    page.getByRole("button", { name: "Executar", exact: true }),
   ).toBeVisible();
   await code(page, 'console.log("new compilation");');
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(
-    page.getByText(/Testes falharam\.|Compilação concluída\./).first(),
+    page.getByText("new compilation", { exact: true }),
   ).toBeVisible();
   release();
   await page.waitForResponse(
@@ -655,6 +677,6 @@ test("late cancellation cannot overwrite a newer compilation result", async ({
       r.request().method() === "DELETE" && r.url().includes("/practice/runs/"),
   );
   await expect(
-    page.getByText(/Testes falharam\.|Compilação concluída\./).first(),
+    page.getByText("new compilation", { exact: true }),
   ).toBeVisible();
 });

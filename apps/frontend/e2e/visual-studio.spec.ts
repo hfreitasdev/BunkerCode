@@ -364,30 +364,30 @@ test("public test is read-only and Submit assesses each exact snapshot without p
   const runtime = (await (
     await request.get("/api/practice/runtime")
   ).json()) as { available: boolean };
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible({
-    timeout: 20000,
-  });
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Enviar resposta", exact: true }),
+  ).toBeEnabled({ timeout: 20000 });
   if (runtime.available)
     await expect(
-      page.getByText(
-        "Testes aprovados · prévia editorial, sem progresso na conta.",
-        { exact: true },
-      ),
+      page.getByText("Resposta correta!", { exact: true }),
     ).toBeVisible();
-  else
-    await expect(page.getByText(/Não avaliada automaticamente/)).toBeVisible();
+  else await expect(page.getByText(/Execução indisponível/)).toBeVisible();
   await solution.click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText("console.log(41);");
   await expect(
-    page.getByText(/O código foi editado após esta análise/),
+    page.getByText(/Resultado da versão anterior do código/),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
   if (runtime.available)
-    await expect(
-      page.getByText("Testes falharam.", { exact: true }),
-    ).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/Resposta incorreta\./)).toBeVisible({
+      timeout: 20000,
+    });
   await expect(
     page.getByText("Envios locais (2)", { exact: true }),
   ).toHaveCount(0);

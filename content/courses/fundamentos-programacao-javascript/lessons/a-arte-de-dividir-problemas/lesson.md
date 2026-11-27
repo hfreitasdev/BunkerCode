@@ -43,15 +43,15 @@ Por enquanto, não se preocupe em memorizar cada detalhe da escrita. Vamos conhe
 
 ## Sua vez — Uma mensagem para Otto
 
-No editor, escreva o código abaixo e execute o programa:
-
 ```javascript
 console.log("Calma ai, Otto! Vai dar certo.");
 ```
 
-Observe a saída apresentada no console. Se a instrução estiver correta, você verá a mensagem:
-
-`Calma ai, Otto! Vai dar certo.`
+```bunker-exercise
+{
+  "kind": "exercise"
+}
+```
 
 Você acabou de executar sua primeira instrução em JavaScript. O computador recebeu um comando e exibiu o resultado esperado. É uma tarefa simples, mas foi uma tarefa que conseguimos realizar.
 

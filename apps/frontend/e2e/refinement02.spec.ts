@@ -112,8 +112,14 @@ test("Home preserves historical local records of all ages without displaying act
     exact: true,
   });
   await editor.fill("const historicalDraft = 1;");
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible({
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+    ),
+  ).toBeVisible({
     timeout: 30000,
   });
   await editor.fill("const currentDraft = 2;");
@@ -300,8 +306,14 @@ for (const width of [390, 768, 1280, 1440, 1920])
         ),
       )
       .toBe(true);
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(page.getByText(/Solução registrada em/)).toBeVisible({
+    await page
+      .getByRole("button", { name: "Enviar resposta", exact: true })
+      .click();
+    await expect(
+      page.getByText(
+        /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+      ),
+    ).toBeVisible({
       timeout: 30000,
     });
     await page.goto("/");

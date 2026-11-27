@@ -4,6 +4,7 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   completionKeymap,
+  type CompletionSource,
 } from "@codemirror/autocomplete";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { formatCode } from "./code-tools";
@@ -23,7 +24,12 @@ import {
   isolateHistory,
   indentWithTab,
 } from "@codemirror/commands";
-import { javascript } from "@codemirror/lang-javascript";
+import {
+  completionPath,
+  javascriptLanguage,
+  localCompletionSource,
+  typescriptLanguage,
+} from "@codemirror/lang-javascript";
 import { sql } from "@codemirror/lang-sql";
 import {
   bracketMatching,
@@ -32,6 +38,51 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
+
+const jsKeywords =
+  "async await break case catch class const continue debugger default delete do else export extends false finally for function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield";
+const tsKeywords =
+  " abstract any as boolean declare enum implements interface keyof never number private protected public readonly string type unknown";
+
+function javascriptEditing(typescript: boolean) {
+  const language = typescript ? typescriptLanguage : javascriptLanguage;
+  const words = (jsKeywords + (typescript ? tsKeywords : ""))
+    .split(" ")
+    .map((label) => ({ label, type: "keyword" }));
+  const complete: CompletionSource = (context) => {
+    const match = completionPath(context);
+    if (
+      !match ||
+      /[\w$]/.test(context.state.sliceDoc(context.pos, context.pos + 1))
+    )
+      return null;
+    const options = !match.path.length
+      ? [...words, { label: "console", type: "variable" }]
+      : match.path.length === 1 && match.path[0] === "console"
+        ? ["log", "info", "warn", "error"].map((label) => ({
+            label,
+            type: "method",
+          }))
+        : [];
+    const matches = options.filter(
+      ({ label }) => label.startsWith(match.name) && label !== match.name,
+    );
+    return matches.length
+      ? { from: context.pos - match.name.length, options: matches }
+      : null;
+  };
+  return [
+    language,
+    language.data.of({ autocomplete: complete }),
+    language.data.of({ autocomplete: localCompletionSource }),
+  ];
+}
+
+function editorLanguage(language: string) {
+  if (language === "javascript" || language === "typescript")
+    return javascriptEditing(language === "typescript");
+  return language === "sql" ? sql() : [];
+}
 const darcula = HighlightStyle.define([
   { tag: [tags.keyword, tags.bool], color: "var(--editor-keyword, #db7e32)" },
   { tag: tags.string, color: "var(--editor-string, #7cb961)" },
@@ -83,10 +134,16 @@ const theme = (dark: boolean) =>
         backgroundColor: "var(--editor-selection, #455163)",
         outline: "1px solid var(--editor-accent, #e8bd68)",
       },
-      ".cm-activeLine": { backgroundColor: "var(--editor-surface, #ffffff05)" },
+      ".cm-activeLine": {
+        background:
+          "color-mix(in srgb, var(--editor-raised, #353b43) 18%, transparent)",
+      },
+      "&:has(.cm-selectionBackground) .cm-activeLine": {
+        background: "transparent",
+      },
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground":
         {
-          backgroundColor: "var(--editor-selection, #455163)",
+          background: "var(--editor-selection, #455163)",
         },
       "&.cm-focused": {
         outline: "2px solid var(--editor-accent, #e8bd68)",
@@ -155,18 +212,9 @@ export function CodeEditor({
           bracketMatching(),
           indentOnInput(),
           closeBrackets(),
-          autocompletion(),
+          autocompletion({ maxRenderedOptions: 7 }),
           highlightSelectionMatches(),
-          languageConfig.current.of(
-            initialLanguage.current === "typescript" ||
-              initialLanguage.current === "javascript"
-              ? javascript({
-                  typescript: initialLanguage.current === "typescript",
-                })
-              : initialLanguage.current === "sql"
-                ? sql()
-                : [],
-          ),
+          languageConfig.current.of(editorLanguage(initialLanguage.current)),
           syntaxHighlighting(darcula),
           themeConfig.current.of(theme(initialDark.current)),
           ...(variant === "example"
@@ -220,13 +268,7 @@ export function CodeEditor({
   }, [dark]);
   useEffect(() => {
     view.current?.dispatch({
-      effects: languageConfig.current.reconfigure(
-        language === "typescript" || language === "javascript"
-          ? javascript({ typescript: language === "typescript" })
-          : language === "sql"
-            ? sql()
-            : [],
-      ),
+      effects: languageConfig.current.reconfigure(editorLanguage(language)),
     });
   }, [language]);
   useEffect(() => {

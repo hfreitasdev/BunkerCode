@@ -206,7 +206,7 @@ test("another course retains its full description and reader keeps its contextua
     path: info.outputPath("reader-1440.png"),
     fullPage: true,
   });
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await expect(page).toHaveURL("/courses/typescript/lessons/union-types");
   await page.getByRole("button", { name: "Lições", exact: true }).click();
   await page

@@ -132,12 +132,12 @@ for (const width of [390, 1280, 1440, 1920])
     expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThan(2);
     const actionBar = page.getByRole("group", { name: "Ações do código" });
     const runBox = (await actionBar
-      .getByRole("button", { name: "Run", exact: true })
+      .getByRole("button", { name: "Executar", exact: true })
       .boundingBox())!;
     const barBox = (await actionBar.boundingBox())!;
     expect(runBox.x - barBox.x).toBeLessThan(16);
     const submitBox = (await actionBar
-      .getByRole("button", { name: "Submit", exact: true })
+      .getByRole("button", { name: "Enviar resposta", exact: true })
       .boundingBox())!;
     const formatBox = (await actionBar
       .getByRole("button", { name: "Formatar código", exact: true })

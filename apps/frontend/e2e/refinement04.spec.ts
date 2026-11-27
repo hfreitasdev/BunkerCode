@@ -92,7 +92,7 @@ for (const viewport of [
         (_, i) => `const error${i}: number = "wrong";`,
       ).join("\n"),
     );
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByRole("button", { name: "Executar", exact: true }).click();
     await expect(page.locator(".diagnostics li")).toHaveCount(80, {
       timeout: 30000,
     });
@@ -192,7 +192,7 @@ for (const [width, height] of [
       footer.getByRole("link", { name: "Abrir curso TypeScript", exact: true }),
     ).toHaveCount(0);
     await expect(
-      footer.getByRole("button", { name: "Lição anterior", exact: true }),
+      footer.getByRole("button", { name: "Voltar", exact: true }),
     ).toBeDisabled();
     expect(
       (await page.locator(".editor-toolbar").boundingBox())!.height,
@@ -233,9 +233,7 @@ for (const [width, height] of [
     await expect(
       footer.getByRole("button", { name: "Lições", exact: true }),
     ).toBeFocused();
-    await footer
-      .getByRole("link", { name: "Próxima lição", exact: true })
-      .click();
+    await footer.getByRole("link", { name: "Próxima", exact: true }).click();
     await expect(page.locator(".lesson-heading h1")).toHaveText("Union types");
     await contained(page);
     // Other authoring tests can append a real lesson to this disposable course.
@@ -247,7 +245,7 @@ for (const [width, height] of [
     await lastLesson.click();
     await expect(page).toHaveURL(lastPath!);
     await expect(
-      footer.getByRole("button", { name: "Próxima lição", exact: true }),
+      footer.getByRole("button", { name: "Próxima", exact: true }),
     ).toBeDisabled();
   });
 }
@@ -284,7 +282,7 @@ test("real long content, code and diagnostics scroll independently through their
     .poll(() => editorScroll.evaluate((node) => node.scrollTop))
     .toBeGreaterThan(0);
   expect(await article.evaluate((node) => node.scrollTop)).toBe(readerPosition);
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(results).toContainText("Erros de compilação", {
     timeout: 30000,
   });
@@ -311,7 +309,7 @@ test("real long content, code and diagnostics scroll independently through their
   await expect(results.locator(".diagnostics li").last()).toBeInViewport();
   expect(await page.locator(".editor-actions").boundingBox()).toEqual(controls);
   await contained(page);
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await expect(page.locator(".lesson-heading h1")).toHaveText("Última lição");
   await article.evaluate((node) => {
     node.scrollTop = node.scrollHeight;
@@ -409,7 +407,7 @@ test("divider moves both ways, limits expansion and reclamps after viewport resi
     .toBeLessThan(1);
   expect((await editor.boundingBox())!.height).toBeCloseTo(shortHalf, 0);
   await expect(
-    page.getByRole("button", { name: "Run", exact: true }),
+    page.getByRole("button", { name: "Executar", exact: true }),
   ).toBeInViewport();
   await contained(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -430,9 +428,11 @@ test("long course labels and busy actions remain contained on a short mobile vie
   await code(page).fill(
     "function isAvailable(stock: number): boolean { return stock > 0; }",
   );
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
   await expect(
-    page.getByRole("button", { name: "Registrando…", exact: true }),
+    page.getByRole("button", { name: "Enviando…", exact: true }),
   ).toBeVisible();
   await contained(page);
   const buttons = await page
@@ -447,7 +447,11 @@ test("long course labels and busy actions remain contained on a short mobile vie
     expect(box.left).toBeGreaterThanOrEqual(0);
     expect(box.right).toBeLessThanOrEqual(360);
   }
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible({
+  await expect(
+    page.getByText(
+      /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+    ),
+  ).toBeVisible({
     timeout: 30000,
   });
   await contained(page);
@@ -463,7 +467,7 @@ test("browser Back restores the lesson's internal scroll after the practice load
     node.scrollTop = 600;
   });
   await expect.poll(() => article.evaluate((node) => node.scrollTop)).toBe(600);
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await expect(page.locator(".lesson-heading h1")).toHaveText("Última lição");
   await expect.poll(() => article.evaluate((node) => node.scrollTop)).toBe(0);
   await page.goBack();

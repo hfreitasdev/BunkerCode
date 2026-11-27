@@ -49,11 +49,11 @@ test("authored courses render Markdown, highlight code, navigate in manifest ord
   await expect(
     page.getByRole("link", { name: "TypeScript Handbook: Everyday Types" }),
   ).toHaveAttribute("href", /^https:\/\/www.typescriptlang.org/);
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Union types", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Lição anterior", exact: true }).click();
+  await page.getByRole("link", { name: "Voltar", exact: true }).click();
   const file = join(courseRoot, "lessons/values-and-types/lesson.md");
   const before = await readFile(file, "utf8");
   try {
@@ -96,7 +96,7 @@ test("authored courses render Markdown, highlight code, navigate in manifest ord
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Lição anterior", exact: true }),
+    page.getByRole("link", { name: "Voltar", exact: true }),
   ).toBeVisible();
   const newCourse = join(content, "courses/architecture");
   await mkdir(join(newCourse, "lessons/first-note"), { recursive: true });
@@ -130,7 +130,7 @@ test("authored courses render Markdown, highlight code, navigate in manifest ord
   await expect(
     page.getByRole("heading", { name: "Union types", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Lição anterior", exact: true }).click();
+  await page.getByRole("link", { name: "Voltar", exact: true }).click();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

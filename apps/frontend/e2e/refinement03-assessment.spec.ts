@@ -2,6 +2,20 @@ import { authenticatedGet } from "./auth-fixture";
 import { expect, test, type Page } from "./auth-fixture";
 const textbox = (page: Page) =>
   page.getByRole("textbox", { name: "Código da solução", exact: true });
+async function runCases(page: Page, passed: number) {
+  const response = page.waitForResponse(
+    (result) =>
+      result.url().endsWith("/practice/runs") &&
+      result.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
+  expect(await (await response).json()).toMatchObject({
+    testReport: { passed, total: 4 },
+  });
+  await expect(
+    page.getByRole("button", { name: "Executar", exact: true }),
+  ).toBeEnabled();
+}
 async function code(page: Page, source: string) {
   await textbox(page).click();
   await page.keyboard.press("ControlOrMeta+a");
@@ -32,15 +46,26 @@ test("Lesson 03 stays private and starts empty while assessing real console outp
   };
   test.skip(!status.available, status.reason);
   const results = page.getByRole("region", { name: "Compilação e resultados" });
-  for (const [source, expected] of [
-    ['console.log("Outra mensagem");', "Testes falharam."],
+  const checklist = page.getByRole("region", {
+    name: "Uma mensagem para Otto",
+  });
+  await expect(checklist.getByRole("listitem")).toHaveCount(4);
+  await expect(checklist.locator("code").first()).toHaveText("console.log()");
+  await expect(checklist).not.toContainText("O que observar");
+  await expect(
+    page.getByRole("button", { name: "Próxima", exact: true }),
+  ).toBeDisabled();
+  for (const [source, expected, assessment] of [
+    ['console.log("Outra mensagem");', "Outra mensagem", "failed"],
     [
       'console.log("Calma ai, Otto! Vai dar certo.");',
-      "Testes aprovados no Run; use Submit para salvar na conta.",
+      "Calma ai, Otto! Vai dar certo.",
+      "passed",
     ],
     [
       "const message = 'Calma ai, Otto! Vai dar certo.'\nconsole.log(message)",
-      "Testes aprovados no Run; use Submit para salvar na conta.",
+      "Calma ai, Otto! Vai dar certo.",
+      "passed",
     ],
   ]) {
     await code(page, source!);
@@ -49,12 +74,17 @@ test("Lesson 03 stays private and starts empty while assessing real console outp
         response.url().endsWith("/practice/runs") &&
         response.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    expect((await run).ok()).toBe(true);
+    await page.getByRole("button", { name: "Executar", exact: true }).click();
+    const response = await run;
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toMatchObject({ assessment });
     await expect(results.getByText(expected!, { exact: true })).toBeVisible({
       timeout: 30000,
     });
   }
+  await expect(results).not.toContainText(
+    /testes aprovados|TypeScript|JavaScript gerado|Resposta correta/,
+  );
   await expect(results.locator(".result-output").last()).toHaveText(
     "Calma ai, Otto! Vai dar certo.\n",
   );
@@ -96,27 +126,18 @@ for (const language of ["javascript", "typescript"] as const)
       name: "Compilação e resultados",
     });
     await code(page, ts ? 'const n: number = "bad";' : "function broken( {");
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByRole("button", { name: "Executar", exact: true }).click();
     await expect(results).toContainText("Erros de compilação", {
       timeout: 30000,
     });
     await code(page, 'console.log("36");');
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await expect(results).toContainText("0 de 4 testes aprovados", {
-      timeout: 30000,
-    });
-    await expect(results).toContainText("não encontrada");
+    await runCases(page, 0);
+    await expect(results.locator(".result-output")).toHaveText("36");
     const partial = ts
       ? "function isAvailable(stock: number): boolean { return stock >= 0; }"
       : "/** @param {number} price @param {number} quantity */\nfunction totalPrice(price, quantity) { return quantity === 0 ? 1 : price * quantity; }";
     await code(page, partial);
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await expect(results).toContainText("3 de 4 testes aprovados", {
-      timeout: 30000,
-    });
-    await expect(results).toContainText(
-      ts ? "Falhou: Estoque igual a zero" : "Falhou: Quantidade zero",
-    );
+    await runCases(page, 3);
     const correct = ts
       ? "function isAvailable(stock:number):boolean{return stock>0}"
       : "/** @param {number} price @param {number} quantity */\nfunction totalPrice(price,quantity){return price*quantity}";
@@ -128,23 +149,30 @@ for (const language of ["javascript", "typescript"] as const)
     await expect(
       page.getByText("Código formatado.", { exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await expect(results).toContainText("4 de 4 testes aprovados", {
+    await runCases(page, 4);
+    const next = page.getByRole("link", { name: "Próxima", exact: true });
+    if (ts) await expect(next).not.toHaveClass(/lesson-next-recommended/);
+    await page
+      .getByRole("button", { name: "Enviar resposta", exact: true })
+      .click();
+    await expect(results).toContainText("Resposta correta!", {
       timeout: 30000,
     });
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(results).toContainText("Aprovada nos testes configurados", {
-      timeout: 30000,
-    });
+    if (ts) await expect(next).toHaveClass(/lesson-next-recommended/);
     await code(page, partial);
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(results).toContainText("este envio não foi aprovado", {
+    await page
+      .getByRole("button", { name: "Enviar resposta", exact: true })
+      .click();
+    await expect(results).toContainText("Resposta incorreta.", {
       timeout: 30000,
     });
+    if (ts) await expect(next).toHaveClass(/lesson-next-recommended/);
     await code(page, correct);
     // Submit without an intervening Run must compile and test this new snapshot.
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(results).toContainText("Aprovada nos testes configurados", {
+    await page
+      .getByRole("button", { name: "Enviar resposta", exact: true })
+      .click();
+    await expect(results).toContainText("Resposta correta!", {
       timeout: 30000,
     });
     await page
@@ -179,6 +207,10 @@ for (const language of ["javascript", "typescript"] as const)
       ts ? "remainingStock" : "unitPrice",
     );
     await expect(results).toContainText("Aguardando execução");
+    if (ts) {
+      await page.reload();
+      await expect(next).toHaveClass(/lesson-next-recommended/);
+    }
   });
 
 test("existing unassessed submission remains read-only, with its old revision and unchanged code", async ({

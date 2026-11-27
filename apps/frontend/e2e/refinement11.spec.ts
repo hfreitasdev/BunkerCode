@@ -211,18 +211,16 @@ for (const viewport of [
     const footer = page.locator(".lesson-navigation-bar");
     await expect(footer.locator(".lesson-nav-position")).toHaveText("01/02");
     await expect(
-      footer.getByRole("button", { name: "Lição anterior", exact: true }),
+      footer.getByRole("button", { name: "Voltar", exact: true }),
     ).toBeDisabled();
-    await footer
-      .getByRole("link", { name: "Próxima lição", exact: true })
-      .click();
+    await footer.getByRole("link", { name: "Próxima", exact: true }).click();
     await expect(page.locator(".lesson-heading h1")).toHaveText(
       "Você sabe fazer. Mas sabe explicar?",
     );
     await page.reload();
     await expect(footer.locator(".lesson-nav-position")).toHaveText("02/02");
     await expect(
-      footer.getByRole("button", { name: "Próxima lição", exact: true }),
+      footer.getByRole("button", { name: "Próxima", exact: true }),
     ).toBeDisabled();
     await expect(
       page.getByRole("complementary", { name: "Otto", exact: true }),
@@ -240,9 +238,7 @@ for (const viewport of [
       "a mochila precisa estar aberta",
     );
     await geometry(page);
-    await footer
-      .getByRole("link", { name: "Lição anterior", exact: true })
-      .click();
+    await footer.getByRole("link", { name: "Voltar", exact: true }).click();
     await expect(page.locator(".lesson-heading h1")).toHaveText(
       "O que significa programar?",
     );
@@ -350,9 +346,7 @@ for (const viewport of [
       .click();
     await expect(page.locator(".lesson-heading h1")).toHaveText("Union types");
     await expect(page.locator(".study-divider")).toHaveCount(0);
-    await page
-      .getByRole("link", { name: "Lição anterior", exact: true })
-      .click();
+    await page.getByRole("link", { name: "Voltar", exact: true }).click();
     await expect(editor).toBeVisible({ visible: viewport.width >= 1000 });
   });
 }

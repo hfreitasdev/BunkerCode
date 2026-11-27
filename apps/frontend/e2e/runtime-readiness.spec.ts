@@ -12,14 +12,16 @@ test.beforeAll(async () => {
       "../../content/courses/typescript/lessons/values-and-types/exercise.json",
     ),
   );
-  for (const slug of ["first", "second"]) {
+  for (const slug of ["first", "second", "ungraded"]) {
     const dir = join(root, "lessons", slug);
     await mkdir(dir, { recursive: true });
     await writeFile(
       join(dir, "lesson.md"),
       `# ${slug}\n\nFixture isolada de concorrência de Run e Submit.`,
     );
-    await writeFile(join(dir, "exercise.json"), definition);
+    const exercise = JSON.parse(definition.toString());
+    if (slug === "ungraded") delete exercise.tests;
+    await writeFile(join(dir, "exercise.json"), JSON.stringify(exercise));
   }
   await writeFile(
     join(root, "course.json"),
@@ -30,6 +32,7 @@ test.beforeAll(async () => {
       lessons: [
         { slug: "first", title: "First" },
         { slug: "second", title: "Second" },
+        { slug: "ungraded", title: "Ungraded" },
       ],
     }),
   );
@@ -110,7 +113,7 @@ async function holdCompilation(page: Page) {
   });
 }
 
-test("Submit uses real readiness delivered while its real compilation is pending exactly once", async ({
+test("Submit waits for real readiness and sends the original snapshot once without client compilation", async ({
   page,
 }, info) => {
   test.setTimeout(60000);
@@ -132,36 +135,28 @@ test("Submit uses real readiness delivered while its real compilation is pending
     await release.promise;
     await route.fulfill({ response });
   });
-  await holdCompilation(page);
+  const workers: string[] = [];
+  page.on("worker", (worker) => workers.push(worker.url()));
   try {
     await open(page);
     await ready.promise;
     expect(actual?.available, actual?.reason).toBe(true);
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => (window as CompilationWindow).compilationWaiting),
-        { timeout: 30000 },
-      )
-      .toBe(true);
+    await submit(page).click();
+    await expect(results(page)).toContainText("Verificando resposta…");
+    expect(runs).toHaveLength(0);
     const delivered = page.waitForResponse((response) =>
       response.url().endsWith("/practice/runtime"),
     );
     await editor(page).fill("// edited after the submitted snapshot");
     release.resolve();
     await (await delivered).finished();
-    await page.evaluate(() =>
-      (window as CompilationWindow).releaseCompilation!(),
-    );
-    await expect(page.getByText(/Solução registrada em/)).toBeVisible({
-      timeout: 30000,
-    });
+    await expect(submit(page)).toBeEnabled({ timeout: 30000 });
+    expect(workers.some((url) => url.includes("compiler.worker"))).toBe(false);
     expect(await submissions(page)).toEqual([
       expect.objectContaining({ code: source, state: "passed" }),
     ]);
     expect(runs).toHaveLength(1);
-    expect(runs[0]).toMatchObject({ source });
+    expect(runs[0]).toMatchObject({ source, javascript: "" });
     await expect(editor(page)).toHaveText(
       "// edited after the submitted snapshot",
     );
@@ -175,9 +170,9 @@ test("Submit uses real readiness delivered while its real compilation is pending
 
 const results = (page: Page) =>
   page.getByRole("region", { name: "Compilação e resultados", exact: true });
-const waiting = "Compilação concluída. Verificando disponibilidade do runner…";
+const waiting = "Verificando resposta…";
 const submit = (page: Page) =>
-  page.getByRole("button", { name: "Submit", exact: true });
+  page.getByRole("button", { name: "Enviar resposta", exact: true });
 function countRuns(page: Page) {
   const requests: { source: string; lesson: string }[] = [];
   page.on("request", (request) => {
@@ -189,7 +184,7 @@ function countRuns(page: Page) {
   });
   return requests;
 }
-async function rapidClicks(page: Page, name: "Run" | "Submit") {
+async function rapidClicks(page: Page, name: "Executar" | "Enviar resposta") {
   await page
     .getByRole("button", { name, exact: true })
     .evaluate((button: HTMLButtonElement) => {
@@ -230,8 +225,8 @@ test("confirmed unavailability falls back once without executing and Run does no
     }),
   );
   await open(page);
-  await rapidClicks(page, "Submit");
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible({
+  await rapidClicks(page, "Enviar resposta");
+  await expect(submit(page)).toBeEnabled({
     timeout: 30000,
   });
   expect(await submissions(page)).toEqual([
@@ -239,12 +234,14 @@ test("confirmed unavailability falls back once without executing and Run does no
   ]);
   expect(runs).toHaveLength(0);
   await expect(results(page)).toContainText(
-    "Runner indisponível: Runner deliberately unavailable",
+    "Execução indisponível no momento.",
   );
-  await rapidClicks(page, "Run");
-  await expect(results(page)).toContainText("Resultado não avaliado.");
+  await rapidClicks(page, "Executar");
+  await expect(results(page)).toContainText(
+    "Execução indisponível no momento.",
+  );
   await expect(
-    page.getByRole("button", { name: "Run", exact: true }),
+    page.getByRole("button", { name: "Executar", exact: true }),
   ).toBeVisible();
   expect(await submissions(page)).toHaveLength(1);
   expect(runs).toHaveLength(0);
@@ -258,20 +255,19 @@ test("network error remains unassessed and a deliberate retry uses the real runn
   await page.route("**/api/practice/runtime", (route) => route.abort("failed"));
   await open(page);
   await submit(page).click();
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible({
+  await expect(submit(page)).toBeEnabled({
     timeout: 30000,
   });
-  await expect(results(page)).toContainText("Falha de rede ao consultar");
+  await expect(results(page)).toContainText("Falha de conexão ao consultar");
   expect(await submissions(page)).toEqual([
     expect.objectContaining({ state: "unassessed" }),
   ]);
   expect(runs).toHaveLength(0);
   await page.unroute("**/api/practice/runtime");
   await submit(page).click();
-  await expect(results(page)).toContainText(
-    "Aprovada nos testes configurados",
-    { timeout: 30000 },
-  );
+  await expect(results(page)).toContainText("Resposta correta!", {
+    timeout: 30000,
+  });
   expect((await submissions(page)).map((value) => value.state).sort()).toEqual([
     "passed",
     "unassessed",
@@ -294,9 +290,9 @@ test("readiness timeout is distinct from unavailability and ignores its late res
     await submit(page).click();
     await expect(results(page)).toContainText(waiting, { timeout: 30000 });
     await page.clock.runFor(10000);
-    await expect(page.getByText(/Solução registrada em/)).toBeVisible();
+    await expect(submit(page)).toBeEnabled();
     await expect(results(page)).toContainText(
-      "Tempo limite da consulta de disponibilidade excedido",
+      "A consulta de execução demorou demais.",
     );
     expect(await submissions(page)).toEqual([
       expect.objectContaining({ state: "unassessed" }),
@@ -328,7 +324,7 @@ test("cancelling a pending check permits a fresh Submit and ignores the old unav
     await submit(page).click();
     await expect(results(page)).toContainText(waiting, { timeout: 30000 });
     await expect(
-      page.getByRole("button", { name: "Registrando…", exact: true }),
+      page.getByRole("button", { name: "Enviando…", exact: true }),
     ).toBeVisible();
     const controls = page.locator(".editor-actions button");
     for (const control of await controls.all()) {
@@ -349,10 +345,9 @@ test("cancelling a pending check permits a fresh Submit and ignores the old unav
     await expect(submit(page)).toBeEnabled();
     expect(await submissions(page)).toEqual([]);
     await submit(page).click();
-    await expect(results(page)).toContainText(
-      "Aprovada nos testes configurados",
-      { timeout: 30000 },
-    );
+    await expect(results(page)).toContainText("Resposta correta!", {
+      timeout: 30000,
+    });
     held.release.resolve();
     await held.delivered.promise;
     expect(runs).toHaveLength(1);
@@ -385,10 +380,9 @@ test("unmount during readiness aborts the old Submit and returning starts a fres
     await page.goBack();
     await expect(editor(page)).toBeVisible();
     await submit(page).click();
-    await expect(results(page)).toContainText(
-      "Aprovada nos testes configurados",
-      { timeout: 30000 },
-    );
+    await expect(results(page)).toContainText("Resposta correta!", {
+      timeout: 30000,
+    });
     expect(runs).toHaveLength(1);
     expect(await submissions(page)).toHaveLength(1);
   } finally {
@@ -421,9 +415,7 @@ test("changing exercises during a real run cannot apply or submit the old result
     await open(page, fixture);
     await submit(page).click();
     await completed.promise;
-    await page
-      .getByRole("link", { name: "Próxima lição", exact: true })
-      .click();
+    await page.getByRole("link", { name: "Próxima", exact: true }).click();
     await expect(page).toHaveURL("/courses/readiness/lessons/second");
     await expect(editor(page)).toBeVisible();
     release.resolve();
@@ -432,10 +424,9 @@ test("changing exercises during a real run cannot apply or submit the old result
     expect(await submissions(page)).toEqual([]);
     await editor(page).fill(source);
     await submit(page).click();
-    await expect(results(page)).toContainText(
-      "Aprovada nos testes configurados",
-      { timeout: 30000 },
-    );
+    await expect(results(page)).toContainText("Resposta correta!", {
+      timeout: 30000,
+    });
     expect(runs).toHaveLength(2);
     expect(await submissions(page)).toEqual([
       expect.objectContaining({ lesson: "second", state: "passed" }),
@@ -450,8 +441,8 @@ test("cancelling compilation prevents execution and late compilation cannot repl
 }) => {
   const runs = countRuns(page);
   await holdCompilation(page);
-  await open(page);
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await open(page, "/courses/readiness/lessons/ungraded");
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -466,7 +457,7 @@ test("cancelling compilation prevents execution and late compilation cannot repl
     (window as CompilationWindow).releaseCompilation!(),
   );
   await editor(page).fill('const broken: number = "wrong";');
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(results(page)).toContainText("Erros de compilação", {
     timeout: 30000,
   });
@@ -483,11 +474,13 @@ test("rapid Run clicks share readiness and execute once without creating a submi
   try {
     await open(page);
     await held.arrived.promise;
-    await rapidClicks(page, "Run");
-    await expect(results(page)).toContainText(waiting, { timeout: 30000 });
+    await rapidClicks(page, "Executar");
+    await expect(results(page)).toContainText("Executando…", {
+      timeout: 30000,
+    });
     held.release.resolve();
     await held.delivered.promise;
-    await expect(results(page)).toContainText("Testes aprovados", {
+    await expect(results(page)).toContainText("Execução concluída sem saída.", {
       timeout: 30000,
     });
     expect(runs).toHaveLength(1);

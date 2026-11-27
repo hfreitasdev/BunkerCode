@@ -1746,9 +1746,7 @@ test("SQL sequence ignores real late results after task switches, edits, reset a
     );
     await release();
     await expect(status).toContainText("Escreva uma consulta");
-    await page
-      .getByRole("link", { name: "Lição anterior", exact: true })
-      .click();
+    await page.getByRole("link", { name: "Voltar", exact: true }).click();
     await expect(list).toContainText("0 de 3 concluídas");
     await editor.fill("SELECT id,name FROM customers");
     await execute.click();

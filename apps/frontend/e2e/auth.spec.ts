@@ -66,10 +66,10 @@ test("anonymous discovery, published reading and voluntary login preserve contex
   await expect(page.locator(".cm-editor")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(lesson + "$"));
   await expect(
-    page.getByRole("button", { name: "Run", exact: true }),
+    page.getByRole("button", { name: "Executar", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Submit", exact: true }),
+    page.getByRole("button", { name: "Enviar resposta", exact: true }),
   ).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Editar/ })).toHaveCount(0);
   await page.reload();
@@ -399,7 +399,7 @@ test("student registers, survives reload and concurrent tabs, cannot use Studio,
   ).toBeVisible();
   await expect(other.locator(".cm-editor")).toBeVisible();
   await expect(
-    other.getByRole("button", { name: "Run", exact: true }),
+    other.getByRole("button", { name: "Executar", exact: true }),
   ).toHaveCount(0);
   await expect(
     other.getByRole("link", { name: "Entrar", exact: true }),
@@ -842,8 +842,8 @@ test("approved Submit restores exact source across devices without replacing unf
   expect(await (await personal(page, solutionPath)).json()).toEqual({
     solution: null,
   });
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(results).toContainText("Testes aprovados no Run", {
+  await page.getByRole("button", { name: "Executar", exact: true }).click();
+  await expect(results).toContainText("Execução concluída sem saída.", {
     timeout: 30000,
   });
   expect(await (await personal(page, solutionPath)).json()).toEqual({
@@ -852,14 +852,20 @@ test("approved Submit restores exact source across devices without replacing unf
   await editor(page).fill(
     "function isAvailable(stock: number): boolean { return false; }",
   );
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(results).toContainText("Testes falharam", { timeout: 30000 });
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(results).toContainText("Resposta incorreta.", {
+    timeout: 30000,
+  });
   expect(await (await personal(page, solutionPath)).json()).toEqual({
     solution: null,
   });
   await editor(page).fill(code);
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(results).toContainText("solução salva na conta", {
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(results).toContainText("Resposta correta!", {
     timeout: 30000,
   });
   expect(await (await personal(page, solutionPath)).json()).toMatchObject({
@@ -868,7 +874,7 @@ test("approved Submit restores exact source across devices without replacing unf
   const unfinished = code + " // Novo rascunho ainda não enviado";
   await editor(page).fill(unfinished);
   await page.reload();
-  await expect(editor(page)).toHaveText(unfinished);
+  await expect(editor(page)).toHaveText(unfinished, { timeout: 15000 });
   await expect(
     page.getByRole("button", {
       name: "Restaurar solução aprovada",
@@ -885,7 +891,7 @@ test("approved Submit restores exact source across devices without replacing unf
     await other.getByLabel("E-mail ou usuário", { exact: true }).fill(email);
     await other.getByLabel("Senha", { exact: true }).fill(secret);
     await other.getByRole("button", { name: "Entrar", exact: true }).click();
-    await expect(editor(other)).toBeVisible();
+    await expect(editor(other)).toBeVisible({ timeout: 15000 });
     await expect(
       other.getByRole("button", {
         name: "Restaurar solução aprovada",

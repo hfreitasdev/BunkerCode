@@ -199,12 +199,8 @@ for (const viewport of [
     await expect(modulePicker).toHaveAccessibleDescription(
       "Módulo 02 · Aplicação",
     );
-    await page
-      .getByRole("link", { name: "Lição anterior", exact: true })
-      .click();
-    await page
-      .getByRole("link", { name: "Lição anterior", exact: true })
-      .click();
+    await page.getByRole("link", { name: "Voltar", exact: true }).click();
+    await page.getByRole("link", { name: "Voltar", exact: true }).click();
     await expect(page.locator(".lesson-heading h1")).toHaveText(
       "Segunda lição",
     );
@@ -214,15 +210,13 @@ for (const viewport of [
     await page.goto(`/courses/${courseId}/lessons/primeira`);
     for (const [index, lesson] of lessons.entries()) {
       if (index === 0) continue;
-      await page.getByRole("link", { name: "Próxima lição" }).click();
+      await page.getByRole("link", { name: "Próxima" }).click();
       await expect(page).toHaveURL(
         `/courses/${courseId}/lessons/${lesson.slug}`,
       );
       await expect(page.locator(".lesson-heading h1")).toHaveText(lesson.title);
     }
-    await expect(
-      page.getByRole("button", { name: "Próxima lição" }),
-    ).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Próxima" })).toBeDisabled();
     await page.getByRole("button", { name: "Lições", exact: true }).click();
     await page
       .getByRole("link", { name: `Abrir curso ${courseTitle}`, exact: true })

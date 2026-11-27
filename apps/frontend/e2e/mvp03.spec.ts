@@ -140,7 +140,7 @@ test("real editor persists inert Unicode code, indentation, undo, copy, restore 
   await page.reload();
   await openCode(page);
   await expect(editor(page)).toContainText("ação");
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "Código da solução" }),
   ).toHaveCount(0);
@@ -257,7 +257,7 @@ test("storage denial and quota keep code available and downloadable across SPA n
   expect(await readFile((await download.path())!, "utf8")).toBe(
     "// código sem storage 🧱",
   );
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await page.goBack();
   await openCode(page);
   await expect(editor(page)).toContainText("código sem storage");

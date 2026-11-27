@@ -1,6 +1,7 @@
 import { Worker } from "node:worker_threads";
 import { join } from "node:path";
 import { HttpException } from "@nestjs/common";
+import type { CodeDiagnostic } from "./assessment-worker";
 let active = 0;
 export function compileAssessment(
   source: string,
@@ -46,11 +47,14 @@ export function compileAssessment(
     signal.addEventListener("abort", abort, { once: true });
     worker.once(
       "message",
-      (value: { diagnostics: { message: string }[]; javascript: string }) => {
+      (value: { diagnostics: CodeDiagnostic[]; javascript: string }) => {
         if (value.diagnostics.length)
           finish(
             new HttpException(
-              "Compilação recusada: " + value.diagnostics[0]!.message,
+              {
+                message: "Erros de compilação.",
+                diagnostics: value.diagnostics,
+              },
               422,
             ),
           );

@@ -26,7 +26,7 @@ for (const width of [390, 1280, 1440, 1920])
     );
     await expect(navigation).toBeVisible();
     await expect(
-      navigation.getByRole("button", { name: "Lição anterior", exact: true }),
+      navigation.getByRole("button", { name: "Voltar", exact: true }),
     ).toBeDisabled();
     await expect(
       page.locator(".lesson-pagination,.lesson-context"),
@@ -66,7 +66,7 @@ for (const width of [390, 1280, 1440, 1920])
       ),
     ).toBe(true);
     await navigation
-      .getByRole("link", { name: "Próxima lição", exact: true })
+      .getByRole("link", { name: "Próxima", exact: true })
       .click();
     await expect(page.locator(".lesson-heading h1")).toHaveText("Union types");
     await expect(

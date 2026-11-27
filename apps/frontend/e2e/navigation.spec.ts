@@ -108,9 +108,9 @@ test("thirty-lesson dropdown supports keyboard, current order, dismissal and sel
   await trigger.click();
   await page.mouse.click(8, page.viewportSize()!.height - 16);
   await expect(menu).toHaveCount(0);
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await expect(heading).toHaveText("Lição de teste 3");
-  await page.getByRole("link", { name: "Lição anterior", exact: true }).click();
+  await page.getByRole("link", { name: "Voltar", exact: true }).click();
   await page.reload();
   await expect(heading).toHaveText("Lição de teste 2");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -151,14 +151,12 @@ for (const width of [1440, 1280, 390, 360, 320])
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await expect(
-      page.getByRole("button", { name: "Próxima lição", exact: true }),
+      page.getByRole("button", { name: "Próxima", exact: true }),
     ).toBeDisabled();
-    await page
-      .getByRole("link", { name: "Lição anterior", exact: true })
-      .focus();
+    await page.getByRole("link", { name: "Voltar", exact: true }).focus();
     expect(
       await page
-        .getByRole("link", { name: "Lição anterior", exact: true })
+        .getByRole("link", { name: "Voltar", exact: true })
         .evaluate((node) => getComputedStyle(node).outlineStyle),
     ).toBe("solid");
     await page.keyboard.press("Enter");
@@ -197,7 +195,7 @@ test("route titles, skip link, scroll and browser Back preserve orientation with
     )
     .toBe(640);
   await page
-    .getByRole("link", { name: "Próxima lição", exact: true })
+    .getByRole("link", { name: "Próxima", exact: true })
     .evaluate((node: HTMLElement) => node.focus({ preventScroll: true }));
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -351,3 +349,65 @@ for (const width of [390, 768, 1024, 1440])
     });
     expect(await pre.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
   });
+
+test("module controls constrain long titles and open the selected module's lessons", async ({
+  page,
+}) => {
+  const id = "module-selector-fixture";
+  const folder = join(
+    process.env.BUNKERCODE_BROWSER_CONTENT_DIR!,
+    "courses",
+    id,
+  );
+  const longTitle =
+    "Segundo módulo — " +
+    "Um título deliberadamente longo para o seletor ".repeat(2);
+  const modules = [
+    { id: "intro", title: "Introdução" },
+    { id: "second", title: longTitle },
+  ];
+  const lessons = [
+    { slug: "one", title: "Primeira", moduleId: "intro" },
+    { slug: "two", title: "Segunda", moduleId: "second" },
+    { slug: "three", title: "Terceira", moduleId: "second" },
+  ];
+  for (const lesson of lessons) {
+    const dir = join(folder, "lessons", lesson.slug);
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "lesson.md"), "# " + lesson.title);
+  }
+  await writeFile(
+    join(folder, "course.json"),
+    JSON.stringify({
+      id,
+      title: "Curso modular",
+      description: "Fixture modular.",
+      modules,
+      lessons,
+    }),
+  );
+  await page.setViewportSize({ width: 375, height: 844 });
+  await page.goto(`/courses/${id}/lessons/one`);
+  const trigger = page.getByRole("button", { name: "Módulos", exact: true });
+  await trigger.focus();
+  await trigger.press("ArrowDown");
+  await page.keyboard.press("End");
+  await expect(
+    page.getByRole("link", { name: new RegExp(longTitle.trim()) }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`/courses/${id}/lessons/two`);
+  await expect(trigger).toHaveAccessibleDescription(/Segundo módulo/);
+  await page.getByRole("button", { name: "Lições", exact: true }).click();
+  const options = page
+    .getByRole("navigation", { name: "Lições do curso" })
+    .locator("[data-lesson-choice]");
+  await expect(options).toHaveCount(2);
+  await expect(options.first()).toContainText("Segunda");
+  await expect(options.last()).toContainText("Terceira");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

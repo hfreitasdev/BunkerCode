@@ -406,7 +406,7 @@ test("resolving one pending exercise keeps protection until the other exercise i
   await openCode(page);
   await page.evaluate(() => localStorage.setItem("deny-drafts", "1"));
   await failEdit(page, "// pending first lesson");
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await openCode(page);
   await failEdit(page, "// pending second lesson");
   await page.goBack();

@@ -25,6 +25,7 @@ import { ContentStatus } from "./ContentStatus";
 import { useLessonNavigation } from "../product/SiteHeader";
 import { LessonNavigation } from "./LessonNavigation";
 import { Markdown, lessonBody } from "./Markdown";
+import ReactMarkdown from "react-markdown";
 
 import { useSqlActivity } from "../sql-lab/api";
 import type { SqlExercise } from "../sql-lab/exercise";
@@ -117,6 +118,9 @@ function LessonWorkspace({ lesson }: { lesson: import("./api").Lesson }) {
     parseExercise,
   );
   const exercise = practice?.exercise;
+  const approvalScope =
+    user && exercise ? `${user.id}/${exercise.revision}` : null;
+  const [approvedScope, setApprovedScope] = useState<string | null>(null);
   useEffect(() => {
     rememberLesson(id, slug);
     let alive = true;
@@ -171,31 +175,48 @@ function LessonWorkspace({ lesson }: { lesson: import("./api").Lesson }) {
   } catch {
     /* Invalid blocks are displayed explicitly by the renderer. */
   }
-  const exercisePrompt = useMemo(
-    () =>
-      exercise && (
-        <section aria-labelledby="exercise-title" className="inline-exercise">
-          <p className="eyebrow mt-0">Prática de escrita</p>
-          <h2 id="exercise-title" className="text-xl">
-            {exercise.title}
-          </h2>
-          <p className="text-sm leading-relaxed text-subtle">
-            {exercise.objective}
-          </p>
-          <p className="whitespace-pre-wrap text-base leading-relaxed">
-            {exercise.instructions}
-          </p>
-          <h3 className="text-base">O que observar</h3>
-          <p className="text-sm leading-relaxed text-subtle">
-            {exercise.expected}
-          </p>
-        </section>
-      ),
-    [exercise],
-  );
+  const exercisePrompt = useMemo(() => {
+    if (!exercise) return null;
+    const lines = exercise.instructions
+      .split(/\r?\n/)
+      .filter((line) => line.trim());
+    const checklist = lines.every(
+      (line) => line.startsWith("- ") && line.slice(2).trim(),
+    );
+    const steps = checklist
+      ? lines.map((line) => line.slice(2))
+      : [exercise.instructions, exercise.expected];
+    return (
+      <section aria-labelledby="exercise-title" className="inline-exercise">
+        <h2 id="exercise-title">{exercise.title}</h2>
+        <ol>
+          {steps.map((step, index) => (
+            <li key={index}>
+              {checklist ? (
+                <ReactMarkdown
+                  skipHtml
+                  allowedElements={["p", "code", "strong", "em"]}
+                  unwrapDisallowed
+                >
+                  {step}
+                </ReactMarkdown>
+              ) : (
+                <p className="whitespace-pre-wrap">{step}</p>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }, [exercise]);
   return (
     <LessonAppearance practice={interactive} stacked={hasSql}>
-      <LessonNavigation lesson={lesson} />
+      <LessonNavigation
+        lesson={lesson}
+        nextRecommended={
+          !!approvalScope && (completed || approvalScope === approvedScope)
+        }
+      />
       <Page
         title={`${lesson.title} · ${lesson.course.title}`}
         className={`lesson-reader ${interactive ? "practice-workspace" : ""}`}
@@ -395,10 +416,13 @@ function LessonWorkspace({ lesson }: { lesson: import("./api").Lesson }) {
                   fallback={<p role="status">Carregando editor de código…</p>}
                 >
                   <PracticePanel
-                    key={exercise.id + exercise.revision}
+                    key={
+                      exercise.id + exercise.revision + (user?.id ?? "guest")
+                    }
                     course={id}
                     lesson={slug}
                     exercise={exercise}
+                    onApproved={() => setApprovedScope(approvalScope)}
                   />
                 </Suspense>
               </div>

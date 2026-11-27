@@ -125,6 +125,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.console-output:empty {
+  display: none;
+}
+.console-output .result-output {
+  padding: 0;
+  background: transparent;
+}
+.console-output .result-error {
+  color: var(--status-error);
+}
 .result-heading {
   margin: 0;
   font-size: 13px;
@@ -237,7 +247,7 @@
   padding-inline: 20px;
 }
 .workspace-navigation {
-  min-height: 40px;
+  min-height: 48px;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -262,14 +272,23 @@
 .lesson-nav-neighbors > button {
   display: grid;
   place-items: center;
-  width: 42px;
-  min-height: 30px;
-  padding: 4px;
+  min-height: 34px;
+  padding: 4px 12px;
   border: 1px solid var(--control-border);
   border-radius: 999px;
   background: var(--color-raised);
   color: var(--color-text);
   text-decoration: none;
+}
+.lesson-nav-neighbors > .lesson-next-recommended {
+  background: #e8bd68;
+  color: #211809;
+  border-color: #e8bd68;
+  font-weight: 700;
+}
+.lesson-nav-neighbors > .lesson-next-recommended:hover {
+  background: #f1cd87;
+  color: #211809;
 }
 .lesson-nav-neighbors > a:hover {
   border-color: var(--accent);
@@ -360,7 +379,7 @@
     padding-inline: 12px;
   }
   .workspace-navigation {
-    min-height: 44px;
+    min-height: 53px;
     gap: 8px;
   }
   .lesson-nav-neighbors {
@@ -368,8 +387,8 @@
   }
   .lesson-nav-neighbors > a,
   .lesson-nav-neighbors > button {
-    width: 44px;
     min-height: 44px;
+    padding-inline: 8px;
   }
   .lesson-nav-position {
     position: absolute;

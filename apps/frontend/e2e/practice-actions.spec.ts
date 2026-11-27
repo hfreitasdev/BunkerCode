@@ -139,8 +139,14 @@ test("restore needs confirmation, persists starter code, preserves submissions a
     ).json()) as { exercise: { starterCode: string } }
   ).exercise.starterCode;
   await replace(page, 'const own = "preserved";');
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(page.getByText(/Solução registrada em/)).toBeVisible({
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      /Resposta correta|Resposta incorreta|Execução indisponível|Resposta sem avaliação|Erros de compilação/,
+    ),
+  ).toBeVisible({
     timeout: 20000,
   });
   const history = await submissions(page);
@@ -457,4 +463,123 @@ test("read-only public tests disable formatting and restoring without replacing 
   await expect(solution(page)).toHaveText("const mine={a:1}", {
     useInnerText: true,
   });
+});
+
+test("learner editor suggests keywords and console members without snippets", async ({
+  page,
+}) => {
+  await page.goto(
+    "/courses/fundamentos-programacao-javascript/lessons/a-arte-de-dividir-problemas",
+  );
+  const editor = page.getByRole("textbox", {
+    name: "Código da solução",
+    exact: true,
+  });
+  for (const [prefix, option, result] of [
+    ["whi", "while", "while"],
+    ["console.lo", "log", "console.log"],
+    ["fun", "function", "function"],
+    ["ret", "return", "return"],
+  ] as const) {
+    await editor.fill(prefix);
+    await editor.press("Control+Space");
+    await expect(
+      page.getByRole("option", { name: option, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /block|snippet/i }),
+    ).toHaveCount(0);
+    // CodeMirror briefly guards interaction when the suggestion popup opens.
+    await expect(async () => {
+      await editor.press("Enter");
+      await expect(editor).toHaveText(result, { timeout: 150 });
+    }).toPass({ timeout: 2000 });
+  }
+});
+
+test("console isolates runtime errors, empty output, timeouts and retry from submissions", async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(
+    "/courses/fundamentos-programacao-javascript/lessons/a-arte-de-dividir-problemas",
+  );
+  const editor = solution(page);
+  await expect(editor).toBeVisible();
+  const runtime = await authenticatedGet(page, "/api/practice/runtime");
+  const status = (await runtime.json()) as {
+    available: boolean;
+    reason: string;
+  };
+  test.skip(!status.available, status.reason);
+  const consoleRegion = page.getByRole("region", {
+    name: "Compilação e resultados",
+  });
+  const run = page.getByRole("button", { name: "Executar", exact: true });
+  const correct = 'console.log("Calma ai, Otto! Vai dar certo.");';
+  await editor.fill(correct);
+  await run.click();
+  await expect(consoleRegion.getByLabel("Saída do programa")).toHaveText(
+    "Calma ai, Otto! Vai dar certo.",
+    { timeout: 20000 },
+  );
+  await page
+    .getByRole("region", { name: "Uma mensagem para Otto" })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("workspace-dark.png") });
+  for (const [source, message] of [
+    ["const marker = 1;", "Execução concluída sem saída."],
+    ['throw new TypeError("erro do programa");', "TypeError: erro do programa"],
+    ["while (true) {}", "Tempo limite excedido (5 s)."],
+  ]) {
+    await editor.fill(source!);
+    await run.click();
+    await expect(consoleRegion.getByLabel("Saída do programa")).toHaveCount(0);
+    await expect(consoleRegion).toContainText(message!, { timeout: 20000 });
+  }
+  await page.route(
+    "**/api/practice/runs",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { message: "Servidor interno indisponível" },
+      }),
+    { times: 1 },
+  );
+  await editor.fill(correct);
+  await run.click();
+  await expect(consoleRegion).toContainText(
+    "Não foi possível executar agora. Tente novamente.",
+  );
+  await expect(consoleRegion).not.toContainText(
+    "Servidor interno indisponível",
+  );
+  await run.click();
+  await expect(consoleRegion.getByLabel("Saída do programa")).toHaveText(
+    "Calma ai, Otto! Vai dar certo.",
+    { timeout: 20000 },
+  );
+  expect(await submissions(page)).toEqual([]);
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(consoleRegion).toContainText("Resposta correta!", {
+    timeout: 20000,
+  });
+  await expect.poll(() => submissions(page)).toHaveLength(1);
+  await editor.fill('console.log("Outra mensagem");');
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(consoleRegion).toContainText("Resposta incorreta.", {
+    timeout: 20000,
+  });
+  await expect(consoleRegion.getByLabel("Saída do programa")).toHaveText(
+    "Outra mensagem",
+  );
+  await expect.poll(() => submissions(page)).toHaveLength(2);
+  await expect(
+    page.getByRole("button", { name: "Próxima", exact: true }),
+  ).toBeDisabled();
 });

@@ -1,5 +1,29 @@
 import { apiFetch } from "../auth/session";
 import type { TestReport } from "@bunkercode/content";
+import type { CodeDiagnostic } from "./compiler";
+
+export class PracticeCompilationError extends Error {
+  constructor(readonly diagnostics: CodeDiagnostic[]) {
+    super("Erros de compilação.");
+  }
+}
+
+function isDiagnostic(value: unknown): value is CodeDiagnostic {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<CodeDiagnostic>;
+  return (
+    (item.category === "syntax" ||
+      item.category === "semantic" ||
+      item.category === "options") &&
+    Number.isSafeInteger(item.code) &&
+    typeof item.message === "string" &&
+    [item.line, item.column].every(
+      (position) =>
+        position === undefined ||
+        (Number.isSafeInteger(position) && position > 0),
+    )
+  );
+}
 export interface RuntimeStatus {
   available: boolean;
   reason: string;
@@ -10,6 +34,7 @@ export interface RunResult {
   state: "success" | "error" | "timeout" | "cancelled" | "output-limit";
   stdout: string;
   stderr: string;
+  runtimeError?: string;
   exitCode: number | null;
   assessment?: "passed" | "failed";
   approved?: boolean;
@@ -42,18 +67,18 @@ export async function runtimeStatus(
       typeof (value as RuntimeStatus).reason !== "string"
     )
       throw new Error(
-        "Não foi possível verificar Run: resposta de disponibilidade incompatível.",
+        "Não foi possível consultar a execução. Tente novamente.",
       );
     return value as RuntimeStatus;
   } catch (error) {
     if (signal.aborted) throw error;
     if (timedOut)
       throw new Error(
-        "Tempo limite da consulta de disponibilidade excedido (10 s). Tente Run ou Submit novamente.",
+        "A consulta de execução demorou demais. Tente novamente.",
       );
     if (error instanceof TypeError)
       throw new Error(
-        "Falha de rede ao consultar a disponibilidade de Run. Tente novamente.",
+        "Falha de conexão ao consultar a execução. Tente novamente.",
       );
     throw error;
   } finally {
@@ -82,14 +107,27 @@ export async function runSolution(
       signal,
     },
   );
-  const result: unknown = await response.json();
+  const result: unknown = await response.json().catch(() => null);
+  if (
+    response.status === 422 &&
+    result &&
+    typeof result === "object" &&
+    "diagnostics" in result &&
+    Array.isArray(result.diagnostics) &&
+    result.diagnostics.length > 0 &&
+    result.diagnostics.length <= 100 &&
+    result.diagnostics.every(isDiagnostic)
+  ) {
+    throw new PracticeCompilationError(result.diagnostics);
+  }
   if (!response.ok)
     throw new Error(
-      result &&
+      response.status < 500 &&
+        result &&
         typeof result === "object" &&
         typeof (result as { message?: unknown }).message === "string"
         ? (result as { message: string }).message
-        : "Falha de execução.",
+        : "Não foi possível executar agora. Tente novamente.",
     );
   if (!result || typeof result !== "object")
     throw new Error("Resposta de execução incompatível.");
@@ -107,6 +145,8 @@ export async function runSolution(
     !/^[a-f0-9]{64}$/.test(r.sourceHash) ||
     typeof r.stdout !== "string" ||
     typeof r.stderr !== "string" ||
+    (r.runtimeError !== undefined &&
+      (typeof r.runtimeError !== "string" || r.runtimeError.length > 1000)) ||
     !["success", "error", "timeout", "cancelled", "output-limit"].includes(
       r.state ?? "",
     ) ||

@@ -35,21 +35,32 @@ for (const args of cases) {
     results.push({ actual: JSON.parse(serialized) });
   } catch (error) { results.push({ error: String(error).slice(0, 1000) }); }
 }
-process.stdout.write('\\n' + ${JSON.stringify(marker)} + JSON.stringify(results) + '\\n');
+process.stdout.write('\\n' + ${JSON.stringify(marker)} + JSON.stringify({ results, setupError }) + '\\n');
 `;
   function assess(run: RunResult): {
     stdout: string;
     testReport: TestReport;
     assessment: "passed" | "failed";
+    runtimeError?: string;
   } {
     const lines = run.stdout.split("\n");
     const protocol = lines.filter((line) => line.startsWith(marker));
     let values: unknown[] = [];
+    let runtimeError: string | undefined;
     if (run.state === "success" && protocol.length === 1) {
       try {
         const parsed: unknown = JSON.parse(protocol[0]!.slice(marker.length));
-        if (Array.isArray(parsed) && parsed.length === tests.cases.length)
-          values = parsed;
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          "results" in parsed &&
+          Array.isArray(parsed.results) &&
+          parsed.results.length === tests.cases.length
+        ) {
+          values = parsed.results;
+          if ("setupError" in parsed && typeof parsed.setupError === "string")
+            runtimeError = parsed.setupError.slice(0, 1000);
+        }
       } catch {
         /* Malformed or interrupted protocol fails every missing case. */
       }
@@ -85,6 +96,7 @@ process.stdout.write('\\n' + ${JSON.stringify(marker)} + JSON.stringify(results)
         .join("\n")
         .replace(/\n$/, ""),
       testReport: { passed, total: cases.length, cases },
+      ...(runtimeError ? { runtimeError } : {}),
       assessment:
         passed === cases.length && run.state === "success"
           ? "passed"

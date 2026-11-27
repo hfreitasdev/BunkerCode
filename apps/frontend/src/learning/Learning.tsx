@@ -16,7 +16,11 @@ const LearningContext = createContext<{
 export const useLearning = () => useContext(LearningContext);
 export function LearningProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [summary, setSummary] = useState<LearningSummary>();
+  const [snapshot, setSnapshot] = useState<{
+    userId: string;
+    summary: LearningSummary;
+  }>();
+  const summary = snapshot?.userId === user?.id ? snapshot?.summary : undefined;
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
@@ -27,7 +31,7 @@ export function LearningProvider({ children }: { children: ReactNode }) {
       .then(parseSummary)
       .then((value) => {
         if (!controller.signal.aborted) {
-          setSummary(value);
+          setSnapshot({ userId: user.id, summary: value });
           setError("");
         }
       })

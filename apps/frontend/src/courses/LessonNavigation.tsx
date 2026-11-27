@@ -1,9 +1,14 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link } from "react-router";
 import { LessonIndex } from "./LessonIndex";
 import { lessonPath, type Lesson } from "./api";
 
-export function LessonNavigation({ lesson }: { lesson: Lesson }) {
+export function LessonNavigation({
+  lesson,
+  nextRecommended,
+}: {
+  lesson: Lesson;
+  nextRecommended: boolean;
+}) {
   const position =
     lesson.course.lessons.findIndex((entry) => entry.slug === lesson.slug) + 1;
   const total = lesson.course.lessons.length;
@@ -24,31 +29,23 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
               [1, lesson.next],
             ] as const
           ).map(([direction, neighbor]) => {
-            const label = direction < 0 ? "Lição anterior" : "Próxima lição";
-            const icon =
-              direction < 0 ? (
-                <ArrowLeft size={18} aria-hidden="true" />
-              ) : (
-                <ArrowRight size={18} aria-hidden="true" />
-              );
+            const label = direction < 0 ? "Voltar" : "Próxima";
             return neighbor ? (
               <Link
                 key={direction}
-                aria-label={label}
+                className={
+                  direction > 0 && nextRecommended
+                    ? "lesson-next-recommended"
+                    : undefined
+                }
                 title={neighbor.title}
                 to={lessonPath(lesson.course.id, neighbor.slug)}
               >
-                {icon}
+                {label}
               </Link>
             ) : (
-              <button
-                key={direction}
-                type="button"
-                disabled
-                aria-label={label}
-                title={label}
-              >
-                {icon}
+              <button key={direction} type="button" disabled>
+                {label}
               </button>
             );
           })}

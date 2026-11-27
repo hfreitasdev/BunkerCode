@@ -15,7 +15,7 @@ type RuntimeCheck = {
 };
 
 // One query per mounted practice panel; operations await its promise rather
-// than a render's snapshot. A cancelled/failed query can be retried explicitly.
+// than a render's snapshot. The next action can retry a negative decision.
 export function useRuntimeAvailability(enabled = capabilities.remoteExecution) {
   const [availability, setAvailability] = useState<RuntimeAvailability>({
     state: "unknown",
@@ -36,7 +36,7 @@ export function useRuntimeAvailability(enabled = capabilities.remoteExecution) {
     if (
       previous &&
       !previous.controller.signal.aborted &&
-      previous.result?.state !== "error"
+      (!previous.result || previous.result.state === "available")
     )
       return previous.promise;
     const controller = new AbortController();

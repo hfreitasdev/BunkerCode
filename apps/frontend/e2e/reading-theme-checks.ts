@@ -324,7 +324,7 @@ export async function checkReadingThemes(page: Page, info: TestInfo) {
       await article.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);
     await expect(
-      page.getByRole("link", { name: "Próxima lição", exact: true }),
+      page.getByRole("link", { name: "Próxima", exact: true }),
     ).toHaveAttribute(
       "href",
       "/courses/fundamentos-programacao-javascript/lessons/voce-sabe-fazer-mas-sabe-explicar",
@@ -355,7 +355,7 @@ export async function checkReadingThemes(page: Page, info: TestInfo) {
   });
   await page.goto("/courses/typescript/lessons/values-and-types");
   await expect(article).toHaveClass(/reading-tone-5/);
-  await page.getByRole("link", { name: "Próxima lição", exact: true }).click();
+  await page.getByRole("link", { name: "Próxima", exact: true }).click();
   await expect(page.locator(".lesson-heading h1")).toHaveText("Union types");
   await expect(article).toHaveClass(/reading-tone-5/);
   await openAppearance(page);
@@ -1013,13 +1013,11 @@ export async function checkLessonWorkspaceThemes(page: Page, info: TestInfo) {
   await editor.evaluate((node) =>
     node.setAttribute("data-preserved-editor", "true"),
   );
-  const run = page.getByRole("button", { name: "Run", exact: true });
+  const run = page.getByRole("button", { name: "Executar", exact: true });
   if (await run.count()) {
     await run.click();
-    await page.getByText("Detalhes da verificação", { exact: true }).click();
-    await page.getByText("JavaScript gerado", { exact: true }).click();
     await expect(page.locator(".result-output").first()).toContainText(
-      "answer",
+      "42 Otto",
     );
   }
   const samples: unknown[] = [];
